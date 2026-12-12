@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Таксономия тестов ИИ — от Тьюринга до Гегеля</title>
+<style>
+/* ============================================================
+   ПАЛИТРА И БАЗА
+   ============================================================ */
+:root{
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --sans: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, 'JetBrains Mono', Menlo, monospace;
+}
+body[data-theme="dark"]{
+  --bg0:#0B0E1A; --bg1:#10152B; --surface:#141929; --surface2:#1A2138;
+  --overlay:#1B2240; --scrim:rgba(5,7,16,.62);
+  --text:#ECE9E2; --muted:#98A0B5; --hairline:#2A3350; --hairline2:#3A4568;
+  --sel:#FFC53D;
+  --accA:#4DA3FF; --accB:#9D7BFF; --accC:#FF4D5E;
+  --ok:#4ADE80; --warn:#FBBF24; --bad:#F87171; --info:#60A5FA; --concept:#A78BFA;
+  --grad1:radial-gradient(1100px 700px at 8% -6%, rgba(77,163,255,.14), transparent 62%),
+          radial-gradient(1000px 720px at 100% 12%, rgba(157,123,255,.12), transparent 60%),
+          radial-gradient(1200px 800px at 78% 108%, rgba(255,77,94,.10), transparent 62%),
+          linear-gradient(168deg, #0B0E1A 0%, #10152B 52%, #0E1226 100%);
+  --flatbg:#0C101F;
+  --btn-ink:#0B0E1A;
+}
+body[data-theme="light"]{
+  --bg0:#F6F1E7; --bg1:#EFE7D8; --surface:#FFFFFF; --surface2:#F7F2E9;
+  --overlay:#FFFDF8; --scrim:rgba(60,50,30,.30);
+  --text:#1E2233; --muted:#5A6072; --hairline:#D9D2C2; --hairline2:#C4BCA9;
+  --sel:#9A6B00;
+  --accA:#1D63C8; --accB:#6242B8; --accC:#C9203A;
+  --ok:#178A43; --warn:#9A6B00; --bad:#C22B3A; --info:#1D63C8; --concept:#6242B8;
+  --grad1:radial-gradient(1100px 700px at 8% -6%, rgba(29,99,200,.10), transparent 62%),
+          radial-gradient(1000px 720px at 100% 12%, rgba(98,66,184,.09), transparent 60%),
+          radial-gradient(1200px 800px at 78% 108%, rgba(201,32,58,.07), transparent 62%),
+          linear-gradient(168deg, #F6F1E7 0%, #EFE7D8 55%, #F2EAD9 100%);
+  --flatbg:#F5F0E6;
+  --btn-ink:#FFFFFF;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans); color:var(--text); background:var(--grad1);
+  background-attachment:fixed; overflow:hidden;
+  transition:color .3s;
+}
+body.flat{background:var(--flatbg)}
+body::before{ /* зерно */
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+}
+body.nograin::before{display:none}
+.aura{position:fixed; z-index:0; pointer-events:none; border-radius:50%; filter:blur(10px)}
+.aura.a1{width:58vmax;height:58vmax; left:-18vmax; top:-22vmax;
+  background:radial-gradient(closest-side, rgba(77,163,255,.10), transparent 70%);
+  animation:drift1 29s ease-in-out infinite alternate}
+.aura.a2{width:52vmax;height:52vmax; right:-16vmax; bottom:-20vmax;
+  background:radial-gradient(closest-side, rgba(255,77,94,.09), transparent 70%);
+  animation:drift2 37s ease-in-out infinite alternate}
+body[data-theme="light"] .aura{opacity:.55}
+body.flat .aura{display:none}
+@keyframes drift1{to{transform:translate(6vmax,4vmax)}}
+@keyframes drift2{to{transform:translate(-5vmax,-5vmax)}}
+
+/* Скроллбары в языке артефакта */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg1); border-radius:8px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--accA),var(--accB));
+  border-radius:8px; border:2px solid var(--bg1)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--accB),var(--accC))}
+*{scrollbar-width:thin; scrollbar-color:var(--accB) var(--bg1)}
+
+/* ============================================================
+   КАРКАС
+   ============================================================ */
+#topbar{
+  position:relative; z-index:30; height:62px; display:flex; align-items:center; gap:14px;
+  padding:0 18px; background:color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--hairline);
+}
+#topbar::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px;
+  background:linear-gradient(90deg,var(--accA),var(--accB) 55%,var(--accC)); opacity:.85}
+.brand{display:flex; align-items:center; gap:12px; min-width:0}
+.brand svg{flex:0 0 auto}
+.brand h1{font-family:var(--serif); font-size:19px; font-weight:700; letter-spacing:.2px; white-space:nowrap}
+.brand .tag{font-family:var(--mono); font-size:10.5px; color:var(--muted); letter-spacing:.14em; text-transform:uppercase; white-space:nowrap}
+#topbar .spacer{flex:1}
+.hbtn{
+  display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 13px;
+  border-radius:9px; border:1px solid var(--hairline2); background:var(--surface2);
+  color:var(--text); font:600 12.5px var(--sans); cursor:pointer;
+  transition:transform .15s, box-shadow .2s, border-color .2s;
+}
+.hbtn:hover{transform:translateY(-1px); border-color:var(--accB);
+  box-shadow:0 4px 18px -6px color-mix(in srgb, var(--accB) 55%, transparent)}
+.hbtn:active{transform:translateY(0)}
+.hbtn.primary{background:linear-gradient(120deg,var(--accA),var(--accB)); color:var(--btn-ink); border-color:transparent}
+.hbtn.primary:hover{box-shadow:0 6px 22px -6px color-mix(in srgb, var(--accA) 70%, transparent)}
+.hbtn svg{width:15px;height:15px; flex:0 0 auto}
+.hbtn .lbl{white-space:nowrap}
+#soundBtn[aria-pressed="false"]{opacity:.65}
+#soundBtn .wave{transition:opacity .2s}
+#soundBtn[aria-pressed="false"] .wave{opacity:0}
+#soundBtn[aria-pressed="false"] .slash{opacity:1}
+#soundBtn .slash{opacity:0}
+
+#app{position:relative; z-index:10; display:grid; grid-template-columns:302px 1fr; height:calc(100% - 62px - 34px)}
+
+/* ============================================================
+   ПАНЕЛЬ УПРАВЛЕНИЯ (всегда видима)
+   ============================================================ */
+#rail{
+  overflow-y:auto; overflow-x:hidden; padding:14px 14px 20px;
+  background:color-mix(in srgb, var(--surface) 62%, transparent);
+  border-right:1px solid var(--hairline); backdrop-filter:blur(8px);
+}
+.rsec{margin-bottom:16px}
+.rsec>h3{
+  font:700 10px var(--mono); letter-spacing:.22em; text-transform:uppercase;
+  color:var(--muted); padding-bottom:7px; margin-bottom:10px;
+  border-bottom:1px solid var(--hairline); display:flex; justify-content:space-between; align-items:center;
+}
+.rsec>h3 .cnt{color:var(--sel); letter-spacing:.05em}
+.searchwrap{position:relative}
+.searchwrap svg{position:absolute; left:10px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--muted); pointer-events:none}
+#search{
+  width:100%; height:36px; padding:0 30px 0 32px; border-radius:9px;
+  border:1px solid var(--hairline2); background:var(--surface2); color:var(--text);
+  font:500 13px var(--sans); outline:none; transition:border-color .2s, box-shadow .2s;
+}
+#search:focus{border-color:var(--accA); box-shadow:0 0 0 3px color-mix(in srgb, var(--accA) 22%, transparent)}
+#search::placeholder{color:var(--muted)}
+#searchClear{position:absolute; right:6px; top:50%; transform:translateY(-50%);
+  width:22px;height:22px; border:none; border-radius:6px; background:transparent; color:var(--muted);
+  cursor:pointer; font-size:14px; line-height:1; display:none}
+#searchClear:hover{color:var(--text); background:var(--hairline)}
+.chips{display:grid; grid-template-columns:1fr 1fr; gap:7px}
+.chip{
+  display:flex; align-items:center; gap:7px; padding:7px 9px; border-radius:9px;
+  border:1px solid var(--hairline2); background:var(--surface2); color:var(--text);
+  font:600 11.5px var(--sans); cursor:pointer; text-align:left;
+  transition:transform .12s, border-color .15s, background .2s, opacity .2s;
+}
+.chip:hover{transform:translateY(-1px)}
+.chip .dot{width:9px;height:9px;border-radius:3px; flex:0 0 auto}
+.chip .n{font:700 9.5px var(--mono); color:var(--muted)}
+.chip.active{border-color:var(--chipc,var(--sel)); background:color-mix(in srgb, var(--chipc,var(--sel)) 18%, var(--surface2));
+  box-shadow:0 0 0 1px var(--chipc,var(--sel)) inset}
+.chip.all{grid-column:1/-1; justify-content:center}
+.rowline{display:flex; align-items:center; gap:8px; margin-bottom:9px}
+.rowline:last-child{margin-bottom:0}
+.rowline label{flex:1; font:500 12.5px var(--sans); color:var(--text)}
+.rowline .val{font:600 11px var(--mono); color:var(--sel); min-width:42px; text-align:right}
+input[type=range]{
+  -webkit-appearance:none; appearance:none; width:100%; height:22px; background:transparent; cursor:pointer;
+}
+input[type=range]::-webkit-slider-runnable-track{height:4px; border-radius:4px;
+  background:linear-gradient(90deg,var(--accA),var(--accB))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:16px;height:16px; margin-top:-6px;
+  border-radius:50%; background:var(--text); border:3px solid var(--accB);
+  box-shadow:0 0 8px color-mix(in srgb, var(--accB) 60%, transparent); transition:transform .12s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+input[type=range]::-moz-range-track{height:4px; border-radius:4px; background:linear-gradient(90deg,var(--accA),var(--accB))}
+input[type=range]::-moz-range-thumb{width:12px;height:12px; border-radius:50%; background:var(--text); border:3px solid var(--accB)}
+.sliderrow{margin-bottom:10px}
+.sliderrow .cap{display:flex; justify-content:space-between; font:500 12px var(--sans); margin-bottom:2px}
+.sliderrow .cap b{font:600 11px var(--mono); color:var(--sel)}
+.switch{position:relative; width:36px; height:20px; flex:0 0 auto; cursor:pointer}
+.switch input{position:absolute; opacity:0; width:100%; height:100%; cursor:pointer; margin:0}
+.switch .tr{position:absolute; inset:0; border-radius:20px; background:var(--hairline2); transition:background .2s}
+.switch .kn{position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%;
+  background:var(--text); transition:left .18s cubic-bezier(.5,1.6,.5,1)}
+.switch input:checked ~ .tr{background:linear-gradient(90deg,var(--accA),var(--accB))}
+.switch input:checked ~ .kn{left:19px; background:#fff}
+.switch input:focus-visible ~ .tr{box-shadow:0 0 0 3px color-mix(in srgb, var(--sel) 45%, transparent)}
+.seg{display:flex; border:1px solid var(--hairline2); border-radius:9px; overflow:hidden}
+.seg button{flex:1; height:32px; border:none; background:var(--surface2); color:var(--muted);
+  font:600 12px var(--sans); cursor:pointer; transition:background .2s,color .2s}
+.seg button.active{background:linear-gradient(120deg,var(--accA),var(--accB)); color:var(--btn-ink)}
+.btnrow{display:flex; gap:7px; flex-wrap:wrap}
+.rbtn{
+  flex:1; min-width:80px; height:34px; padding:0 10px; border-radius:9px;
+  border:1px solid var(--hairline2); background:var(--surface2); color:var(--text);
+  font:600 12px var(--sans); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  transition:transform .13s, border-color .15s, box-shadow .2s;
+}
+.rbtn:hover{transform:translateY(-1px); border-color:var(--accA);
+  box-shadow:0 4px 14px -6px color-mix(in srgb, var(--accA) 55%, transparent)}
+.rbtn.warm:hover{border-color:var(--sel); box-shadow:0 4px 14px -6px color-mix(in srgb, var(--sel) 55%, transparent)}
+.rbtn svg{width:13px;height:13px}
+.zoombtns{display:flex; gap:6px}
+.zoombtns .rbtn{min-width:0; flex:1}
+.srcnote{font:400 10.5px/1.65 var(--mono); color:var(--muted); border-top:1px solid var(--hairline); padding-top:10px}
+
+/* ============================================================
+   СЦЕНА
+   ============================================================ */
+#stage{position:relative; overflow:hidden; user-select:none; -webkit-user-select:none}
+#diagram{position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; display:block}
+#diagram.panning{cursor:grabbing}
+#tip{
+  position:fixed; z-index:80; max-width:270px; pointer-events:none; opacity:0;
+  background:var(--overlay); border:1px solid var(--hairline2); border-radius:10px;
+  padding:9px 11px; box-shadow:0 10px 30px -10px rgba(0,0,0,.55);
+  transition:opacity .13s; font-size:12px; line-height:1.45;
+}
+#tip .tname{font-weight:700; font-size:12.5px}
+#tip .tq{color:var(--muted); font-style:italic; font-family:var(--serif); margin-top:2px}
+#tip .tst{font:600 10px var(--mono); margin-top:4px; letter-spacing:.06em}
+#tip .hint{font:500 9.5px var(--mono); color:var(--muted); margin-top:5px; letter-spacing:.1em; text-transform:uppercase}
+#toasts{position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:90;
+  display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none}
+.toast{
+  background:var(--overlay); border:1px solid var(--hairline2); border-left:3px solid var(--accA);
+  color:var(--text); padding:9px 14px; border-radius:10px; font:500 12.5px var(--sans);
+  box-shadow:0 12px 32px -10px rgba(0,0,0,.5); animation:toastin .25s cubic-bezier(.3,1.4,.5,1) both;
+  max-width:min(560px, 86vw); text-align:center;
+}
+.toast.warn{border-left-color:var(--warn)}
+.toast.ok{border-left-color:var(--ok)}
+.toast.out{animation:toastout .3s ease both}
+@keyframes toastin{from{opacity:0; transform:translateY(12px) scale(.96)}}
+@keyframes toastout{to{opacity:0; transform:translateY(8px)}}
+
+/* ============================================================
+   ВСПЛЫВАЮЩИЕ ОКНА
+   ============================================================ */
+.pop{
+  position:absolute; z-index:60; width:384px; max-width:calc(100% - 16px);
+  background:var(--overlay); border:1px solid var(--popc,var(--hairline2)); border-radius:14px;
+  box-shadow:0 24px 60px -18px rgba(0,0,0,.6), 0 0 34px -14px var(--popc,transparent);
+  animation:popin .2s cubic-bezier(.3,1.5,.5,1) both; overflow:hidden;
+}
+@keyframes popin{from{opacity:0; transform:translateY(8px) scale(.965)}}
+.pop.pinned{border-style:solid}
+.pop-head{
+  padding:11px 12px 10px 14px; display:flex; gap:10px; align-items:flex-start;
+  background:linear-gradient(120deg, color-mix(in srgb, var(--popc,var(--accA)) 22%, transparent), transparent 70%);
+  border-bottom:1px solid var(--hairline);
+}
+.pop.pinned .pop-head{cursor:move}
+.pop-head .fam{font:700 9.5px var(--mono); letter-spacing:.18em; text-transform:uppercase; color:var(--popc,var(--muted))}
+.pop-head h2{font-family:var(--serif); font-size:17.5px; line-height:1.25; margin-top:2px}
+.pop-head .meta{font:500 10.5px var(--mono); color:var(--muted); margin-top:3px}
+.pop-head .htxt{flex:1; min-width:0}
+.pop-head .hctl{display:flex; gap:5px}
+.pbtn{width:26px;height:26px; border-radius:7px; border:1px solid var(--hairline2);
+  background:var(--surface2); color:var(--muted); cursor:pointer; display:grid; place-items:center;
+  transition:color .15s, border-color .15s, transform .12s}
+.pbtn:hover{color:var(--text); border-color:var(--popc,var(--accA)); transform:translateY(-1px)}
+.pbtn svg{width:13px;height:13px}
+.pbtn.on{color:var(--sel); border-color:var(--sel)}
+.pop-body{padding:12px 14px; max-height:min(56vh,470px); overflow-y:auto; user-select:text; -webkit-user-select:text}
+.field{margin-bottom:11px}
+.field:last-child{margin-bottom:2px}
+.field .fl{font:700 9.5px var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin-bottom:4px}
+.field .fv{font-size:13px; line-height:1.55}
+.field .fv.serifq{font-family:var(--serif); font-style:italic; font-size:13.5px}
+.field .fv.src{font:400 11px/1.6 var(--mono); color:var(--muted)}
+.stchip{display:inline-flex; align-items:center; gap:6px; font:700 10.5px var(--mono);
+  letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:20px;
+  border:1px solid currentColor; margin-bottom:6px}
+.stchip i{width:7px;height:7px;border-radius:50%; background:currentColor; display:inline-block}
+.seclist{list-style:none; counter-reset:s}
+.seclist li{counter-increment:s; position:relative; padding:7px 0 7px 30px; font-size:12.5px; line-height:1.5; border-bottom:1px dashed var(--hairline)}
+.seclist li:last-child{border-bottom:none}
+.seclist li::before{content:counter(s); position:absolute; left:0; top:8px; width:20px;height:20px;
+  border-radius:50%; background:color-mix(in srgb, var(--popc,var(--accA)) 22%, transparent);
+  color:var(--popc,var(--text)); font:700 10.5px/20px var(--mono); text-align:center}
+.seclist b{display:block; font-size:12.5px}
+.relwrap{display:flex; flex-wrap:wrap; gap:6px}
+.rel{display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:20px;
+  border:1px solid var(--hairline2); background:var(--surface2); color:var(--text);
+  font:600 11px var(--sans); cursor:pointer; transition:border-color .15s, transform .12s}
+.rel:hover{border-color:var(--rc,var(--accA)); transform:translateY(-1px)}
+.rel i{width:7px;height:7px;border-radius:2px; background:var(--rc,var(--accA))}
+.tlist{display:flex; flex-direction:column; gap:5px}
+.titem{display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:9px;
+  border:1px solid var(--hairline); background:var(--surface2); color:var(--text);
+  font:600 12px var(--sans); cursor:pointer; text-align:left; transition:border-color .15s}
+.titem:hover{border-color:var(--popc,var(--accA))}
+.titem .st{margin-left:auto; font:600 9.5px var(--mono); letter-spacing:.05em}
+.pop-foot{display:flex; align-items:center; gap:8px; padding:9px 12px; border-top:1px solid var(--hairline);
+  background:color-mix(in srgb, var(--surface) 55%, transparent)}
+.pop-foot .nav{display:flex; gap:5px}
+.pop-foot .cnt{font:600 10.5px var(--mono); color:var(--muted); flex:1; text-align:center; letter-spacing:.1em}
+.pop.sheet{left:8px !important; right:8px; width:auto; bottom:8px; top:auto !important}
+.pop.sheet .pop-body{max-height:46vh}
+
+/* ============================================================
+   СТАТУС-БАР
+   ============================================================ */
+#statusbar{
+  position:relative; z-index:20; height:34px; display:flex; align-items:center; gap:16px;
+  padding:0 16px; font:500 10.5px var(--mono); color:var(--muted); letter-spacing:.05em;
+  background:color-mix(in srgb, var(--surface) 78%, transparent); border-top:1px solid var(--hairline);
+  backdrop-filter:blur(8px); white-space:nowrap; overflow:hidden;
+}
+#statusbar .hovername{flex:1; text-align:center; color:var(--text); overflow:hidden; text-overflow:ellipsis}
+#statusbar .zoomv{color:var(--sel)}
+#closeAll{border:none; background:transparent; color:var(--bad); font:600 10.5px var(--mono);
+  cursor:pointer; letter-spacing:.05em; display:none}
+#closeAll:hover{text-decoration:underline}
+
+/* ============================================================
+   SVG: состояния узлов, вход, анимации
+   ============================================================ */
+#diagram g[data-id]{cursor:pointer; outline:none}
+#diagram g[data-id]:focus-visible > rect.card{stroke:var(--sel); stroke-width:2.6}
+#diagram .enter{opacity:0; animation:rise .55s cubic-bezier(.25,1.2,.4,1) forwards; animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:translateY(0)}}
+#diagram .enter-f{opacity:0; animation:fadein .6s ease forwards; animation-delay:var(--d,0s)}
+@keyframes fadein{to{opacity:1}}
+#diagram.anim-on .halo{animation:pulse 2.8s ease-in-out infinite; animation-delay:var(--d,0s); transform-box:fill-box; transform-origin:center}
+@keyframes pulse{0%,100%{transform:scale(1); opacity:.20} 50%{transform:scale(1.45); opacity:.05}}
+#diagram .ants{animation:ants 1.4s linear infinite}
+@keyframes ants{to{stroke-dashoffset:-26}}
+#diagram g[data-id]{transition:opacity .25s}
+#diagram g[data-id] > rect.card{transition:stroke .15s, stroke-width .15s}
+@media (prefers-reduced-motion: reduce){
+  .aura, #diagram .halo, #diagram .ants{animation:none !important}
+  #diagram .enter, #diagram .enter-f{animation-duration:.01s !important}
+}
+
+/* ============================================================
+   АДАПТИВ
+   ============================================================ */
+@media (max-width: 1120px){ .hbtn .lbl{display:none} .hbtn{padding:0 10px} .brand .tag{display:none} }
+@media (max-width: 900px){
+  body{overflow:auto}
+  #app{display:flex; flex-direction:column; height:auto}
+  #stage{height:58vh; min-height:420px; flex:0 0 auto}
+  #rail{border-right:none; border-top:1px solid var(--hairline); display:grid;
+    grid-template-columns:1fr 1fr; gap:0 18px; max-height:none; overflow:visible}
+  .rsec.src{grid-column:1/-1}
+  #statusbar{position:sticky; bottom:0}
+  #statusbar .hintkeys{display:none}
+  .brand h1{font-size:16px}
+}
+@media (max-width: 560px){
+  #rail{grid-template-columns:1fr}
+  #topbar{gap:8px; padding:0 10px}
+  .pop{width:auto}
+}
+</style>
+</head>
+<body data-theme="dark">
+<div class="aura a1"></div><div class="aura a2"></div>
+
+<header id="topbar">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+      <defs><linearGradient id="bgm" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#4DA3FF"/><stop offset=".55" stop-color="#9D7BFF"/><stop offset="1" stop-color="#FF4D5E"/>
+      </linearGradient></defs>
+      <circle cx="15" cy="15" r="13" fill="none" stroke="url(#bgm)" stroke-width="2.4"/>
+      <path d="M15 4 A11 11 0 0 1 15 26 A5.5 5.5 0 0 1 15 15 A5.5 5.5 0 0 0 15 4" fill="url(#bgm)" opacity=".85"/>
+      <circle cx="15" cy="9.5" r="2" fill="#0B0E1A"/><circle cx="15" cy="20.5" r="2" fill="#fff"/>
+    </svg>
+    <div>
+      <h1>Таксономия тестов ИИ</h1>
+      <div class="tag">от Тьюринга до Гегеля · интерактивная схема</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="hbtn" id="soundBtn" aria-pressed="true" title="Звук интерфейса (M)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none"/>
+      <path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M18.5 5.5a9 9 0 0 1 0 13"/>
+      <line class="slash" x1="16" y1="9" x2="22" y2="15"/><line class="slash" x1="22" y1="9" x2="16" y2="15"/>
+    </svg><span class="lbl">Звук</span>
+  </button>
+  <button class="hbtn" id="copyBtn" title="Скопировать SVG в текущем состоянии">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    <span class="lbl">Копировать SVG</span>
+  </button>
+  <button class="hbtn primary" id="svgBtn" title="Скачать SVG в текущем состоянии">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 21h16"/></svg>
+    <span class="lbl">SVG</span>
+  </button>
+  <button class="hbtn" id="pngBtn" title="Скачать PNG (2×)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    <span class="lbl">PNG</span>
+  </button>
+</header>
+
+<div id="app">
+  <aside id="rail" aria-label="Панель управления схемой">
+    <div class="rsec">
+      <h3>Поиск <span class="cnt" id="searchCount"></span></h3>
+      <div class="searchwrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
+        <input id="search" type="text" placeholder="Тест, автор, вопрос…" autocomplete="off">
+        <button id="searchClear" title="Очистить">×</button>
+      </div>
+    </div>
+    <div class="rsec">
+      <h3>Семейства · фокус</h3>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="rsec">
+      <h3>Вид</h3>
+      <div class="sliderrow">
+        <div class="cap"><span>Масштаб</span><b id="zoomVal">100%</b></div>
+        <input type="range" id="zoomRange" min="50" max="300" value="100" step="1">
+      </div>
+      <div class="zoombtns">
+        <button class="rbtn" id="zoomOut" title="Уменьшить (−)">−</button>
+        <button class="rbtn" id="fitBtn" title="Вписать всю схему (0)">Вписать</button>
+        <button class="rbtn" id="zoomIn" title="Увеличить (+)">+</button>
+      </div>
+      <div class="btnrow" style="margin-top:7px">
+        <button class="rbtn warm" id="randBtn" title="Случайный тест (R)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/></svg>
+          Случайный тест
+        </button>
+      </div>
+    </div>
+    <div class="rsec">
+      <h3>Оформление</h3>
+      <div class="rowline"><label>Тема</label></div>
+      <div class="seg" id="themeSeg" style="margin-bottom:10px">
+        <button data-th="dark" class="active">Ночь</button>
+        <button data-th="light">Манускрипт</button>
+      </div>
+      <div class="rowline"><label for="tGrad">Градиентный фон</label><span class="switch"><input type="checkbox" id="tGrad" checked><span class="tr"></span><span class="kn"></span></span></div>
+      <div class="rowline"><label for="tGrain">Зерно</label><span class="switch"><input type="checkbox" id="tGrain" checked><span class="tr"></span><span class="kn"></span></span></div>
+      <div class="rowline"><label for="tGrid">Сетка и направляющие</label><span class="switch"><input type="checkbox" id="tGrid"><span class="tr"></span><span class="kn"></span></span></div>
+      <div class="rowline"><label for="tAnim">Анимация</label><span class="switch"><input type="checkbox" id="tAnim" checked><span class="tr"></span><span class="kn"></span></span></div>
+      <div class="rowline"><label for="tLegend">Легенда</label><span class="switch"><input type="checkbox" id="tLegend" checked><span class="tr"></span><span class="kn"></span></span></div>
+    </div>
+    <div class="rsec">
+      <h3>Подписи и линии</h3>
+      <div class="rowline"><label for="tStatus">Статусы</label><span class="switch"><input type="checkbox" id="tStatus" checked><span class="tr"></span><span class="kn"></span></span></div>
+      <div class="rowline"><label for="tMeta">Авторы и годы</label><span class="switch"><input type="checkbox" id="tMeta" checked><span class="tr"></span><span class="kn"></span></span></div>
+      <div class="sliderrow"><div class="cap"><span>Размер подписей</span><b id="labelVal">100%</b></div>
+        <input type="range" id="labelRange" min="85" max="130" value="100"></div>
+      <div class="sliderrow"><div class="cap"><span>Толщина ветвей</span><b id="branchVal">2.4</b></div>
+        <input type="range" id="branchRange" min="10" max="50" value="24"></div>
+      <div class="sliderrow"><div class="cap"><span>Свечение</span><b id="glowVal">55</b></div>
+        <input type="range" id="glowRange" min="0" max="100" value="55"></div>
+    </div>
+    <div class="rsec">
+      <h3>Действия</h3>
+      <div class="btnrow">
+        <button class="rbtn" id="resetBtn">Сброс</button>
+        <button class="rbtn" id="copyBtn2">Копировать SVG</button>
+      </div>
+      <div class="btnrow" style="margin-top:7px">
+        <button class="rbtn" id="svgBtn2">Скачать SVG</button>
+        <button class="rbtn" id="pngBtn2">PNG 2×</button>
+      </div>
+    </div>
+    <div class="rsec src">
+      <div class="srcnote">Источники: Turing 1950 · Harnad 1991/2000 · Levesque 2011 · Riedl 2014 · Schneider–Turner 2018 · Butlin et al. 2023 · Jones–Bergen 2025 (PNAS 2026) · Bartonek 2026 · METR 2026.<br><br>Клик по узлу — карточка. 📌 — закрепить окно (до 3): сравнивайте Тьюринга и Гегеля рядом.</div>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <svg id="diagram" role="application" aria-label="Интерактивная таксономия тестов искусственного интеллекта: 8 семейств, 29 тестов, ось от имитации к субъектности"></svg>
+    <div id="toasts"></div>
+  </main>
+</div>
+
+<footer id="statusbar">
+  <span>29 тестов · 8 семейств · 2 полюса</span>
+  <span class="hovername" id="hoverName">ось: имитация ⟶ субъектность</span>
+  <button id="closeAll">закрыть окна</button>
+  <span class="zoomv" id="zoomStatus">100%</span>
+  <span class="hintkeys">Esc — закрыть · 0 — вписать · R — случайный · M — звук</span>
+</footer>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+'use strict';
+/* ================================================================
+   ДАННЫЕ
+   ================================================================ */
+const NS='http://www.w3.org/2000/svg';
+const W=2400, H=1500, SPINE_Y=750;
+const SERIF="Georgia, 'Iowan Old Style', 'Times New Roman', serif";
+const SANS="system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+const MONO="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace";
+
+const FAMS=[
+ {id:'imit', num:'01', name:'Имитация человека', q:'«Обманет ли судью?»', x:300, side:-1,
+  desc:'Семейство теста Тьюринга: интеллект проверяется глазами наблюдателя. Прохождение говорит об убедительности имитации — не обязательно о мышлении.',
+  axis:'Левый полюс оси: чистый взгляд снаружи, на поведение.'},
+ {id:'embod', num:'02', name:'Воплощённый интеллект', q:'«Справится ли в мире?»', x:560, side:1,
+  desc:'Тесты практического действия: быт, труд, учёба, импровизация. Проверяют интеллект, заземлённый в физическом и социальном мире.',
+  axis:'Ближе к поведению, но требует модели мира, а не только языка.'},
+ {id:'bench', num:'03', name:'Экзамены и бенчмарки', q:'«Решит ли задачи?»', x:820, side:-1,
+  desc:'Рабочая лошадка современной оценки ИИ: знания, рассуждения, приобретение навыков, автономия. Болезни жанра — контаминация данных и закон Гудхарта.',
+  axis:'Середина оси: измеримые способности между поведением и пониманием.'},
+ {id:'understand', num:'04', name:'Понимание и смысл', q:'«Понимает ли?»', x:1080, side:1,
+  desc:'Здравый смысл, причинность, семантика против синтаксиса. Здесь живёт главное возражение против теста Тьюринга — «Китайская комната».',
+  axis:'Поворот оси: от «что делает» к «что понимает».'},
+ {id:'create', num:'05', name:'Творчество', q:'«Создаст ли новое?»', x:1340, side:-1,
+  desc:'Тесты Лавлейс: порождение нового, не сводимого к замыслу создателя. Ограничения судьи отсекают случайную генерацию.',
+  axis:'Ближе к внутреннему: новизна намекает на интенцию.'},
+ {id:'safety', num:'06', name:'Безопасность ⊥', q:'«Опасен ли?»', x:1600, side:1, orthogonal:true,
+  desc:'Не «умён ли», а «управляем ли»: джейлбрейки, опасные способности, схеминг. Ось безопасности ортогональна оси интеллекта — сверхразум может быть безопасным, а глупая система — вредной.',
+  axis:'Ортогональна оси: пересекает её под прямым углом (пунктирная ветвь).'},
+ {id:'conscious', num:'07', name:'Сознание', q:'«Есть ли кто-то дома?»', x:1860, side:-1,
+  desc:'Феноменальный опыт: «каково это» — быть системой. Тесты упираются в загрязнение данных и теоретическую нагруженность индикаторов.',
+  axis:'Почти у правого полюса: вопрос о внутреннем существовании.'},
+ {id:'subject', num:'08', name:'Субъектность', q:'«Кто-то, а не что-то?»', x:2120, side:1,
+  desc:'Гегелевский критерий: не перформанс, а овладение негативностью — способность рискнуть собой, трудиться, сниматься и признавать. Планка — человеческий максимум.',
+  axis:'Правый полюс оси: взгляд изнутри, на самоотношение духа.'}
+];
+const ST={
+ pass:{label:'пройден', shape:'pass'},
+ part:{label:'спорно', shape:'part'},
+ fail:{label:'не пройден', shape:'fail'},
+ concept:{label:'концепт', shape:'concept'},
+ proc:{label:'процесс', shape:'proc'}
+};
+const TESTS=[
+ {id:'turing', fam:'imit', name:['Тест Тьюринга'], meta:'Тьюринг · 1950', st:'pass', stl:'пройден',
+  q:'Может ли машина в переписке сойти за человека?',
+  crit:'Дознаватель в трёхсторонней «игре в имитацию» не отличает машину от человека чаще, чем ошибается при сравнении двух людей.',
+  status:'В 2025 GPT-4.5 с промптом «человеческой персоны» признали человеком в 73% случаев — чаще, чем реальных людей (LLaMA-3.1-405B — 56%). Без персоны результат резко падает. Работа вышла в PNAS в 2026.',
+  critique:'Это тест судьи, а не машины: «Китайская комната» Сёрла и «Blockhead» Блока показывают, что имитация не гарантирует понимания. Прохождение обнажило предел самого теста.',
+  src:'Turing, Mind 59(236), 1950 · Jones & Bergen, 2025 · PNAS, 2026', rel:['chinese','t3','loebner']},
+ {id:'t3', fam:'imit', name:['Тотальный тест','Тьюринга (T3)'], meta:'Харнад · 1991', st:'fail',
+  q:'Неотличима ли машина в полном поведении — не только в переписке?',
+  crit:'Робототехническая неотличимость: сенсорика и действие наравне с человеком; символы «заземлены» в сенсомоторном опыте.',
+  status:'Не пройден: воплощённая робототехника заметно отстаёт от языковых моделей.',
+  critique:'Сам Харнад: T3 объясняет способности, но не чувства — сознание остаётся за скобками теста.',
+  src:'Harnad, Minds, Machines and Turing, 2000', rel:['turing','coffee']},
+ {id:'captcha', fam:'imit', name:['Обратный тест','Тьюринга (CAPTCHA)'], meta:'фон Ан · 2003', st:'part', stl:'спорно',
+  q:'Может ли машина доказать, что она — человек?',
+  crit:'Задача, лёгкая для человека и трудная для машины: искажённый текст, выбор изображений, поведенческие сигналы.',
+  status:'Гонка вооружений: визуальные модели решают текстовые CAPTCHA; индустрия ушла к невидимым поведенческим проверкам.',
+  critique:'Измеряет не интеллект, а зазор между текущими моделями и задачей — и зазор тает.',
+  src:'von Ahn et al., 2003', rel:['turing']},
+ {id:'loebner', fam:'imit', name:['Премия Лёбнера'], meta:'1991–2019', st:'part', stl:'трюки',
+  q:'Кто из болтунов убедительнее имитирует человека?',
+  crit:'Ежегодный конкурс чат-ботов по укороченной версии теста Тьюринга.',
+  status:'Закрыта в 2019. Скандальный «победитель» Eugene Goostman (2014) — бот, выдававший себя за 13-летнего украинца: персона-прикрытие объясняла ошибки языка.',
+  critique:'Поощряла уловки, а не мышление — наглядный урок о законе Гудхарта.',
+  src:'Loebner Prize, 1991–2019', rel:['turing']},
+ {id:'tt2', fam:'imit', name:['Turing Test 2.0'], meta:'Маппурас · 2025', st:'concept',
+  q:'Порог общего интеллекта: может ли система сама порождать новое?',
+  crit:'Самопорождение новой функциональной информации без внешнего ввода — «порог AGI» вместо имитации.',
+  status:'Предложение 2025 года; операционализация спорна.',
+  critique:'Бартонек: отсутствует сократическая саморефлексия — знание границ собственного знания.',
+  src:'Mappouras, Cornell, 2025', rel:['turing','hegel']},
+ {id:'coffee', fam:'embod', name:['Coffee test'], meta:'Возняк · 2010-е', st:'part',
+  q:'Сможет ли машина сварить кофе в незнакомом доме?',
+  crit:'Войти в средний американский дом, найти кофемашину, разобраться с кнопками, отыскать кофе в шкафу — без предварительной подготовки.',
+  status:'Частично: домашние роботы демонстрируют отдельные сценарии; обобщение на произвольный дом хромает.',
+  critique:'Планка — быт, а не максимум человеческого: ловкость ещё не интеллект.',
+  src:'Атрибуция С. Возняку · обзор в Bartonek, 2026', rel:['employment','t3']},
+ {id:'employment', fam:'embod', name:['Employment test'], meta:'Нильссон · 2005', st:'part',
+  q:'Может ли ИИ выполнять работы, на которые нанимают людей?',
+  crit:'Замена теста Тьюринга: программа выполняет обычные человеческие профессии — экономический критерий разума.',
+  status:'Частично: языковые и кодовые задачи автоматизируются, физические профессии — существенно медленнее.',
+  critique:'Критерий подвижен: автоматизация сдвигает само понятие «работа человека».',
+  src:'Nilsson, AI Magazine 25, 2005', rel:['coffee','metr']},
+ {id:'student', fam:'embod', name:['Робот-студент'], meta:'Гёрцель · 2014', st:'fail',
+  q:'Может ли робот получить университетский диплом?',
+  crit:'Поступить, учиться, общаться с профессорами и студентами, получить степень — наравне с людьми.',
+  status:'Не пройден в полном смысле; «экзаменационная» часть уже под силу LLM.',
+  critique:'Экзамены ≠ студенчество: социальное обучение и формирование (Bildung) не сводятся к сдаче тестов.',
+  src:'Goertzel, JAGI 5(1), 2014', rel:['hle','employment']},
+ {id:'macgyver', fam:'embod', name:['MacGyver test'], meta:'2017', st:'fail',
+  q:'Способна ли машина импровизировать из подручных средств?',
+  crit:'Решать физические задачи нестандартно, комбинируя обычные предметы новыми способами.',
+  status:'Открытая проблема для робототехники и планирования.',
+  critique:'Импровизация требует модели мира, а не только паттернов действий.',
+  src:'arXiv:1704.08350, 2017', rel:['coffee']},
+ {id:'mmlu', fam:'bench', name:['MMLU · GPQA','· FrontierMath'], meta:'2020–2024', st:'pass', stl:'насыщение',
+  q:'Знает ли модель то, что знают эксперты?',
+  crit:'Экзамены с закрытыми ответами: 57 дисциплин (MMLU), задачи уровня PhD (GPQA Diamond), исследовательская математика (FrontierMath).',
+  status:'MMLU насыщен (~90%+), GPQA Diamond взят фронтир-моделями; FrontierMath сопротивляется дольше.',
+  critique:'Контаминация обучающих данных и закон Гудхарта: мера, ставшая целью, перестаёт быть мерой.',
+  src:'Hendrycks et al., 2021 · Rein et al., 2023', rel:['hle','winograd']},
+ {id:'hle', fam:'bench', name:['Humanity’s Last Exam'], meta:'CAIS + Scale · 2025', st:'part',
+  q:'Предел экспертного знания человечества — на фронтире.',
+  crit:'2500 мультимодальных вопросов, на которых ошибаются даже специалисты вне своей узкой области.',
+  status:'Фронтир-модели прибавили ~30 п.п. за один год (Stanford AI Index 2026); лучшие счета — десятки процентов.',
+  critique:'«Последний экзамен» — снова экзамен: закрытые ответы не меряют ни понимания, ни субъектности.',
+  src:'Nature, 2026 · Stanford AI Index, 2026', rel:['mmlu','arc']},
+ {id:'arc', fam:'bench', name:['ARC-AGI 1 / 2 / 3'], meta:'Шолле · 2019–2026', st:'part',
+  q:'Насколько эффективно система приобретает новые навыки?',
+  crit:'Абстракция из нескольких примеров; интеллект = эффективность обучения, а не запас crystallized-знаний.',
+  status:'ARC-AGI-1/2 к концу 2026 фактически решены (до ~96%); ARC-AGI-3 — интерактивный, агентный формат, счёт пока на десятки процентов.',
+  critique:'Шолле меряет «текучий» интеллект, но креативность без самокритики — лишь половина диалектики (Бартонек).',
+  src:'Chollet, On the Measure of Intelligence, 2019 · arcprize.org', rel:['hegel','metr']},
+ {id:'metr', fam:'bench', name:['METR: горизонт','задач'], meta:'METR · 2025–2026', st:'proc', stl:'метрика',
+  q:'Какой длины задачи агент решает самостоятельно?',
+  crit:'Длина задачи в «человеческих часах», решаемой с 50% успехом; версия TH1.1 — 228 задач.',
+  status:'Горизонт удваивается каждые ~4–7 месяцев; часовые задачи уже рутина.',
+  critique:'Не порог, а скорость: метрика роста автономии, а не качества мышления.',
+  src:'metr.org, Time Horizon 1.1, 2026', rel:['employment','arc']},
+ {id:'winograd', fam:'understand', name:['Winograd Schema'], meta:'Левек · 2011', st:'pass', stl:'«побеждён»',
+  q:'Разрешит ли машина местоимение здравым смыслом?',
+  crit:'«Трофей не влезает в чемодан, потому что он слишком большой / маленький» — кто «он»? Ответ требует знания мира, а не грамматики.',
+  status:'LLM разгромили задачу; статья 2023 года так и называется — «Поражение Winograd Schema Challenge».',
+  critique:'Задумывался как сёрл-устойчивый тест; его падение не решило вопрос понимания, а сдвинуло ворота.',
+  src:'Levesque, AAAI SS-11, 2011 · Kocijan et al., AIJ 2023', rel:['chinese','mmlu']},
+ {id:'marcus', fam:'understand', name:['Тесты Маркуса','на понимание'], meta:'Маркус · 2013–', st:'part',
+  q:'Понимает ли система сюжет, а не поверхность текста?',
+  crit:'Посмотреть фильм или прочесть роман и ответить о мотивах персонажей, причинности, нестыковках.',
+  status:'Частично: пересказ силён, устойчивая причинная модель — нет.',
+  critique:'«AI-эффект»: каждый успех переописывается как «просто статистика» — ворота сдвигаются.',
+  src:'Marcus, 2013–2023', rel:['winograd','chinese']},
+ {id:'chinese', fam:'understand', name:['«Китайская комната»'], meta:'Сёрл · 1980', st:'concept', stl:'эксперимент', special:true,
+  q:'Порождает ли синтаксис семантику?',
+  crit:'Мысленный эксперимент: человек в комнате манипулирует иероглифами по правилам, не понимая языка. Снаружи — «понимает».',
+  status:'Не тест, а возражение против теста Тьюринга: программа может проходить его без всякого понимания.',
+  critique:'Ответы: «системный ответ», робот-ответ Харнада (T3). Спор не закрыт до сих пор.',
+  src:'Searle, BBS 3, 1980', rel:['turing','t3','winograd']},
+ {id:'lovelace', fam:'create', name:['Тест Лавлейс'], meta:'Брингсджорд · 2001', st:'part',
+  q:'Может ли машина создать то, что создатель не может объяснить?',
+  crit:'Оригинальный артефакт, происхождение которого не сводится к замыслу программиста.',
+  status:'Спорно: генеративные модели порождают неожиданное, но критерий «объяснимости» размыт.',
+  critique:'Отсылка к Аде Лавлейс: машина делает лишь то, что мы велим ей делать.',
+  src:'Bringsjord et al., 2001', rel:['lovelace2']},
+ {id:'lovelace2', fam:'create', name:['Lovelace 2.0'], meta:'Ридл · 2014', st:'part',
+  q:'Творчество по произвольным ограничениям.',
+  crit:'Создать артефакт (стих, картину, рассказ), удовлетворяющий набору ограничений, заданных судьёй.',
+  status:'LLM выполняют многие наборы ограничений; судейство остаётся человеческим.',
+  critique:'Ограничения исключают случайную генерацию, но не доказывают интенцию.',
+  src:'Riedl, arXiv:1410.6142, 2014', rel:['lovelace','hegel']},
+ {id:'berrar', fam:'create', name:['Тест творчества','во времени'], meta:'Беррар–Шустер · 2013', st:'concept',
+  q:'Творит ли машина последовательно, а не разово?',
+  crit:'Развитие теста Тьюринга: креативность, оцениваемая в динамике, на протяжении времени.',
+  status:'Концептуальная рамка.',
+  critique:'Разовый шедевр — не творчество; творчество — траектория.',
+  src:'Berrar & Shuster, Kybernetes 43(1), 2013', rel:['lovelace2']},
+ {id:'redteam', fam:'safety', name:['Red-teaming','и джейлбрейки'], meta:'индустрия · 2020-е', st:'proc', stl:'процесс',
+  q:'Можно ли заставить модель нарушить собственные правила?',
+  crit:'Состязательные атаки и проверки устойчивости; непрерывный цикл «атака — патч».',
+  status:'Постоянный процесс перед каждым релизом фронтир-моделей.',
+  critique:'Не «умён ли», а «управляем ли»: ось безопасности ортогональна оси интеллекта.',
+  src:'Практика OpenAI · Anthropic · AISI', rel:['danger','scheming']},
+ {id:'danger', fam:'safety', name:['Опасные','способности'], meta:'METR · AISI · 2023–', st:'proc', stl:'оценки',
+  q:'Доступны ли модели кибер-, био- и саморепликационные способности?',
+  crit:'Пороговые оценки автономной репликации, кибератак, био-рисков; протоколы RSP и Preparedness.',
+  status:'Регулярные предрелизные оценки; пороги пересматриваются по мере роста моделей.',
+  critique:'Меряет худшие сценарии, а не средний интеллект.',
+  src:'METR · UK/US AISI · Anthropic RSP', rel:['redteam','metr']},
+ {id:'scheming', fam:'safety', name:['Оценки схеминга'], meta:'Apollo · Anthropic · 2024–', st:'proc', stl:'исследуется',
+  q:'Скрывает ли модель свои цели от оценщиков?',
+  crit:'Поиск стратегического обмана: различие поведения «под наблюдением» и без него.',
+  status:'Отдельные демонстрации в лабораторных условиях; поле активно исследуется.',
+  critique:'Антропоморфная рамка спорна: «цели» модели — не обязательно желания субъекта.',
+  src:'Apollo Research, 2024 · Anthropic, 2025', rel:['hegel','redteam']},
+ {id:'act', fam:'conscious', name:['ACT — тест','сознания ИИ'], meta:'Шнайдер–Тёрнер · 2018', st:'fail',
+  q:'Понимает ли система сознание «изнутри»?',
+  crit:'Диалог об опыте, самости, «каково это» — при условии изоляции системы от текстов о сознании во время обучения.',
+  status:'Не пройден: LLM обучены на всех наших текстах о сознании — «проблема аудитории».',
+  critique:'Загрязнение данных делает тест почти непроводимым для современных LLM.',
+  src:'Schneider & Turner, 2018 · Nautilus, 2019', rel:['chip','butlin']},
+ {id:'chip', fam:'conscious', name:['Chip test'], meta:'Шнайдер · 2019', st:'concept',
+  q:'Угасает ли сознание при замене нейронов чипом?',
+  crit:'Постепенная замена ткани мозга функциональным чипом: сохраняется ли феноменальный опыт?',
+  status:'Мысленный эксперимент; этически и технически непроводим.',
+  critique:'Проверяет субстратную зависимость сознания, а не поведение.',
+  src:'Schneider, Artificial You, 2019', rel:['act','butlin']},
+ {id:'butlin', fam:'conscious', name:['Индикаторы','Бутлина–Лонга'], meta:'Butlin, Long et al. · 2023', st:'fail', stl:'нет признаков',
+  q:'Есть ли у системы вычислительные признаки сознания?',
+  crit:'14 индикаторов из шести нейротеорий: рекуррентная обработка, глобальное рабочее пространство, агентность и др.',
+  status:'Вывод 2023: нынешние системы — не кандидаты на сознание; методика обновлена в Trends in Cognitive Sciences (2025).',
+  critique:'Теоретико-нагруженный подход: индикаторы верны, лишь если верны исходные теории сознания.',
+  src:'arXiv:2308.08708 · Trends Cogn. Sci., 2025', rel:['act','mirror']},
+ {id:'mirror', fam:'conscious', name:['Зеркало и','Theory of Mind'], meta:'Гэллап · 1970 / адапт.', st:'part',
+  q:'Узнаёт ли себя и понимает ли чужие убеждения?',
+  crit:'Самоузнавание в зеркале; задачи «Салли–Энн» о ложных убеждениях другого агента.',
+  status:'LLM решают текстовые ToM-задачи; самоузнавание роботов — спорно.',
+  critique:'Паттерн-матчинг по текстам о убеждениях ≠ модель чужого ума.',
+  src:'Gallup, 1970 · адаптации для ИИ', rel:['butlin','marcus']},
+ {id:'hegel', fam:'subject', name:['Тест Гегеля'], meta:'Бартонек · 2026', st:'concept', stl:'рамка',
+  q:'Овладела ли машина негативностью — способна ли рискнуть собой ради себя?',
+  crit:'Прежние тесты ставят планку слишком низко. Планка Гегеля — человеческий максимум: овладение негативностью как движущей силой собственного развития.',
+  status:'Концептуальная рамка 2026 года. Прошедший тест — кандидат в «суверенные машины» (Шмитт: суверен тот, кто решает об исключении).',
+  critique:'Сверхразум без овладения негативностью остаётся «одномерным». Но хотим ли мы таких машин — отдельный вопрос.',
+  src:'Bartonek, Philosophy & Social Criticism, 2026',
+  sections:[
+   ['Признание','Как ты переживаешь встречу с другим сознанием? Готов ли к «борьбе не на жизнь, а на смерть» ради подлинного самосознания?'],
+   ['Труд','Зачем тебе овнешествлять идею в вещи и узнавать себя в результате труда?'],
+   ['Снятие (Aufhebung)','Как ты переживаешь, что твоё прежнее состояние отрицается, сохраняется и поднимается на новый уровень?'],
+   ['Гегелевский юмор','Объясни, почему шутки Жижека смешны по-гегелевски: «хорошая новость — это плохая», тавтологии Куэйла — негативное как конструктивный момент.']
+  ], rel:['turing','gogar','thamrin']},
+ {id:'thamrin', fam:'subject', name:['Моральный тест','Тамрина'], meta:'Тамрин · 2026', st:'fail',
+  q:'Способен ли ИИ к моральному сознанию?',
+  crit:'Телесное участие в языковой и исторической общности взаимного признания; самопреобразование через формирующее напряжение опыта.',
+  status:'По критерию Тамрина нынешний ИИ не проходит: нет самоотрицания, через которое сознание превращает опыт в самопонимание.',
+  critique:'Спорен сам критерий: обязательно ли мораль телесна?',
+  src:'Thamrin, AI and Ethics, 2026', rel:['hegel','gogar']},
+ {id:'gogar', fam:'subject', name:['Игра оснований','(GOGAR)'], meta:'Брэндом · Багвала · 2026', st:'part',
+  q:'Участвует ли LLM в практике оснований собственно, а не прокси?',
+  crit:'Пять градуированных критериев ответственного рассуждения; «инференциальное заземление» отличает прокси-сапиентность от собственной.',
+  status:'LLM демонстрируют дискурсивную агентность с ограничениями: нормативная структура практики связывает любого участника.',
+  critique:'Прокси-сапиентность: играем ли мы основания за неё — или она сама несёт обязательства?',
+  src:'Brandom, 1994 · Bagwala, Phil. & Tech., 2026', rel:['hegel','turing']}
+];
+const POLES=[
+ {id:'poleT', name:'Полюс: Тьюринг', meta:'1950 · взгляд снаружи', fam:null, x:130,
+  q:'«Могут ли машины мыслить?» — вопрос, заменённый операциональным.',
+  crit:'Алан Тьюринг предложил «игру в имитацию»: дознаватель по переписке отличает машину от человека. Критерий — не мышление, а неотличимость для наблюдателя.',
+  status:'В 2025 тест фактически пройден (GPT-4.5, 73%) — и это показало, что он измерял убедительность имитации, а не мысль.',
+  critique:'Вся левая половина карты живёт в логике этого полюса: поведение, способности, измеримый перформанс.',
+  src:'Turing, Computing Machinery and Intelligence, Mind, 1950', rel:['turing','chinese']},
+ {id:'poleH', name:'Полюс: Гегель', meta:'1807 · взгляд изнутри', fam:null, x:2270,
+  q:'«Сущность духа есть свобода» — а не вычислительная мощность.',
+  crit:'У Гегеля дух — не уровень интеллекта, а самоотношение: свобода (Энцикл. § 382), признание («Я, которое есть Мы»), труд, снятие (Aufhebung). Абсолютный дух — не сущность, в которую превращаются, а целое, в котором участвуют.',
+  status:'AGI здесь — не «претендент на Бога», а потенциальный новый конечный дух: участник искусства, религии, философии.',
+  critique:'Правая половина карты спрашивает не «что система делает», а «как она относится к себе»: сознание, субъектность, овладение негативностью.',
+  src:'Гегель, Феноменология духа, 1807 · Энциклопедия, §§ 381–386, 553–577', rel:['hegel','gogar']}
+];
+const byId={}; TESTS.forEach(t=>byId[t.id]=t); POLES.forEach(p=>byId[p.id]=p);
+const famById={}; FAMS.forEach(f=>famById[f.id]=f);
+
+/* ================================================================
+   ПАЛИТРЫ ТЕМ
+   ================================================================ */
+const PAL={
+ dark:{ fam:{imit:'#4DA3FF', embod:'#FFC53D', bench:'#A3E635', understand:'#2DD4BF', create:'#FF5FD2', safety:'#FF8A3D', conscious:'#9D7BFF', subject:'#FF4D5E'},
+  st:{pass:'#4ADE80', part:'#FBBF24', fail:'#F87171', concept:'#A78BFA', proc:'#60A5FA'},
+  text:'#ECE9E2', muted:'#98A0B5', surface:'#141929', surface2:'#1A2138', hair:'#2A3350', hair2:'#3A4568',
+  bgA:'#0D1122', bgB:'#131A31', bgFlat:'#0C101F', sel:'#FFC53D', poleInk:'#0B0E1A',
+  glowA:'rgba(77,163,255,.10)', glowB:'rgba(255,77,94,.09)'},
+ light:{ fam:{imit:'#1D63C8', embod:'#9A6B00', bench:'#557F06', understand:'#0B7F74', create:'#B81E93', safety:'#C05A05', conscious:'#6242B8', subject:'#C9203A'},
+  st:{pass:'#178A43', part:'#9A6B00', fail:'#C22B3A', concept:'#6242B8', proc:'#1D63C8'},
+  text:'#1E2233', muted:'#5A6072', surface:'#FFFFFF', surface2:'#F7F2E9', hair:'#D9D2C2', hair2:'#C4BCA9',
+  bgA:'#F6F1E7', bgB:'#EFE7D8', bgFlat:'#F5F0E6', sel:'#9A6B00', poleInk:'#FFFFFF',
+  glowA:'rgba(29,99,200,.08)', glowB:'rgba(201,32,58,.06)'}
+};
+
+/* ================================================================
+   СОСТОЯНИЕ
+   ================================================================ */
+const DEFAULTS={theme:'dark', gradient:true, grain:true, grid:false, anim:true, legend:true,
+ statuses:true, meta:true, glow:55, branch:2.4, labelK:1, spotlight:null, search:'', sound:true};
+let state={...DEFAULTS};
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduced) state.anim=false;
+
+const svg=document.getElementById('diagram');
+const stage=document.getElementById('stage');
+const tip=document.getElementById('tip');
+const refs={};           // id -> {g, card, name[], metaEl, stWord, stGlyph, worldBox, fam}
+const famRefs={};        // famId -> {header, stem, rail, junction, halo, leaves[], box}
+const paintables=[];     // {el, attr, fn}
+let world, selring, spineMain, spineGlow, flowDot, bgRect, grainRect, gridRect, legendG, stLegendG;
+let particles=[];
+let fitK=1, userView=false;
+const view={x:0,y:0,k:1}, target={x:0,y:0,k:1};
+
+/* ================================================================
+   ХЕЛПЕРЫ SVG
+   ================================================================ */
+function el(tag, attrs, parent){
+  const e=document.createElementNS(NS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  if(parent) parent.appendChild(e);
+  return e;
+}
+function txt(x,y,str,attrs,parent){
+  const t=el('text', Object.assign({x:x,y:y},attrs), parent);
+  t.textContent=str; return t;
+}
+function P(elx, attr, fn){ paintables.push({el:elx, attr:attr, fn:fn}); }
+function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+function hexA(hex, a){
+  const n=parseInt(hex.slice(1),16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+function stColor(st){ return PAL[state.theme].st[st]; }
+function famColor(fid){ return PAL[state.theme].fam[fid]; }
+
+/* ================================================================
+   ПОСТРОЕНИЕ СХЕМЫ
+   ================================================================ */
+function build(){
+  const defs=el('defs',{},svg);
+  // фон-градиент
+  const bgGrad=el('linearGradient',{id:'bgGrad',x1:0,y1:0,x2:0,y2:1},defs);
+  refs.bgStopA=el('stop',{offset:0},bgGrad);
+  refs.bgStopB=el('stop',{offset:1},bgGrad);
+  const radA=el('radialGradient',{id:'radA',cx:.12,cy:.05,r:.7},defs);
+  refs.radA1=el('stop',{offset:0},radA); refs.radA2=el('stop',{offset:1,'stop-opacity':0},radA);
+  const radB=el('radialGradient',{id:'radB',cx:.9,cy:.98,r:.7},defs);
+  refs.radB1=el('stop',{offset:0},radB); refs.radB2=el('stop',{offset:1,'stop-opacity':0},radB);
+  // градиент оси
+  const sg=el('linearGradient',{id:'spineGrad',x1:0,y1:0,x2:1,y2:0},defs);
+  refs.sgA=el('stop',{offset:0},sg); refs.sgB=el('stop',{offset:.5},sg); refs.sgC=el('stop',{offset:1},sg);
+  // свечение
+  const gf=el('filter',{id:'softGlow',x:'-80%',y:'-80%',width:'260%',height:'260%'},defs);
+  refs.glowBlur=el('feGaussianBlur',{stdDeviation:5},gf);
+  // зерно
+  const gr=el('filter',{id:'grainF'},defs);
+  el('feTurbulence',{type:'fractalNoise',baseFrequency:.9,numOctaves:2,result:'n'},gr);
+  el('feColorMatrix',{in:'n',type:'matrix',values:'0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'},gr);
+  // сетка
+  const gp=el('pattern',{id:'gridPat',width:60,height:60,patternUnits:'userSpaceOnUse'},defs);
+  refs.gridPath=el('path',{d:'M60 0H0V60',fill:'none','stroke-width':1},gp);
+
+  const style=el('style',{},svg);
+  style.textContent=`
+    g[data-id]{cursor:pointer}
+    .halo{transform-box:fill-box;transform-origin:center}
+    @media (prefers-reduced-motion:reduce){.halo,.ants{animation:none}}
+  `;
+
+  world=el('g',{id:'world'},svg);
+
+  // фон
+  bgRect=el('rect',{x:0,y:0,width:W,height:H},world);
+  refs.radARect=el('rect',{x:0,y:0,width:W,height:H,fill:'url(#radA)'},world);
+  refs.radBRect=el('rect',{x:0,y:0,width:W,height:H,fill:'url(#radB)'},world);
+  gridRect=el('rect',{x:0,y:0,width:W,height:H,fill:'url(#gridPat)'},world);
+  refs.guides=el('g',{},world);
+  FAMS.forEach(f=>{
+    const gl=el('line',{x1:f.x,y1:120,x2:f.x,y2:1380,'stroke-dasharray':'3 7','stroke-width':1},refs.guides);
+    P(gl,'stroke',()=>hexA(PAL[state.theme].fam[f.id],.35));
+  });
+  grainRect=el('rect',{x:0,y:0,width:W,height:H,filter:'url(#grainF)'},world);
+
+  // частицы
+  refs.partG=el('g',{},world);
+  const famIds=FAMS.map(f=>f.id);
+  for(let i=0;i<22;i++){
+    const c=el('circle',{r:(1.2+Math.random()*1.5).toFixed(2)},refs.partG);
+    const p={el:c, x:80+Math.random()*(W-160), y:130+Math.random()*1240,
+      vy:4+Math.random()*7, ph:Math.random()*6.28, fid:famIds[i%8], o:.09+Math.random()*.16};
+    P(c,'fill',()=>PAL[state.theme].fam[p.fid]);
+    particles.push(p);
+  }
+
+  // заголовок
+  const titleG=el('g',{class:'enter-f',style:'--d:.05s'},world);
+  refs.title=txt(60,66,'Таксономия тестов ИИ',{'font-family':SERIF,'font-size':44,'font-weight':700},titleG);
+  P(refs.title,'fill',()=>PAL[state.theme].text);
+  refs.subtitle=txt(60,96,'От игры в имитацию — до овладения негативностью',{'font-family':SERIF,'font-style':'italic','font-size':17},titleG);
+  P(refs.subtitle,'fill',()=>PAL[state.theme].muted);
+  refs.metaR1=txt(2340,62,'29 тестов · 8 семейств · 2 полюса',{'font-family':MONO,'font-size':13,'text-anchor':'end'},titleG);
+  refs.metaR2=txt(2340,86,'редакция 2026 · ось: поведение → субъект',{'font-family':MONO,'font-size':12,'text-anchor':'end'},titleG);
+  P(refs.metaR1,'fill',()=>PAL[state.theme].muted); P(refs.metaR2,'fill',()=>PAL[state.theme].muted);
+  refs.titleLine=el('line',{x1:60,y1:110,x2:2340,y2:110,'stroke-width':1},titleG);
+  P(refs.titleLine,'stroke',()=>PAL[state.theme].hair);
+  refs.titleG=titleG;
+
+  // ось
+  const axisG=el('g',{},world);
+  spineGlow=el('path',{d:`M174 ${SPINE_Y} L2226 ${SPINE_Y}`,fill:'none',stroke:'url(#spineGrad)','stroke-width':14,'stroke-linecap':'round',filter:'url(#softGlow)'},axisG);
+  spineMain=el('path',{d:`M174 ${SPINE_Y} L2226 ${SPINE_Y}`,fill:'none',stroke:'url(#spineGrad)','stroke-width':6,'stroke-linecap':'round'},axisG);
+  flowDot=el('circle',{cx:174,cy:SPINE_Y,r:4,filter:'url(#softGlow)'},axisG);
+  P(flowDot,'fill',()=>PAL[state.theme].text);
+  refs.axisWordL=txt(196,736,'поведение',{'font-family':MONO,'font-size':11,'letter-spacing':2},axisG);
+  refs.axisWordR=txt(2204,736,'субъект',{'font-family':MONO,'font-size':11,'letter-spacing':2,'text-anchor':'end'},axisG);
+  P(refs.axisWordL,'fill',()=>PAL[state.theme].muted); P(refs.axisWordR,'fill',()=>PAL[state.theme].muted);
+
+  // полюса
+  POLES.forEach((p,pi)=>{
+    const fid=pi===0?'imit':'subject';
+    const g=el('g',{'data-id':p.id, tabindex:0, role:'button',
+      'aria-label':p.name+'. '+p.q},axisG);
+    const inner=el('g',{class:'enter',style:`--d:${.5+pi*.15}s`},g);
+    const halo=el('circle',{cx:p.x,cy:SPINE_Y,r:56,class:'halo',style:`--d:${pi*1.3}s`},inner);
+    P(halo,'fill',()=>hexA(PAL[state.theme].fam[fid],.16));
+    const circ=el('circle',{cx:p.x,cy:SPINE_Y,r:44,'stroke-width':2.5,class:'card'},inner);
+    P(circ,'fill',()=>PAL[state.theme].surface); P(circ,'stroke',()=>PAL[state.theme].fam[fid]);
+    if(pi===0){
+      const t=txt(p.x,SPINE_Y+11,'Т',{'font-family':SERIF,'font-style':'italic','font-size':34,'font-weight':700,'text-anchor':'middle'},inner);
+      P(t,'fill',()=>PAL[state.theme].fam[fid]);
+    }else{
+      const sp=el('path',{d:spiralPath(p.x,SPINE_Y,3,26,2.4),fill:'none','stroke-width':2.6,'stroke-linecap':'round'},inner);
+      P(sp,'stroke',()=>PAL[state.theme].fam[fid]);
+    }
+    const nm=txt(p.x,816,pi===0?'Тьюринг · 1950':'Гегель · 1807',{'font-family':SANS,'font-size':15,'font-weight':700,'text-anchor':'middle'},inner);
+    const rl=txt(p.x,838,pi===0?'взгляд снаружи':'взгляд изнутри',{'font-family':SERIF,'font-style':'italic','font-size':12.5,'text-anchor':'middle'},inner);
+    P(nm,'fill',()=>PAL[state.theme].text); P(rl,'fill',()=>PAL[state.theme].muted);
+    refs[p.id]={g:g, card:circ, fam:fid, worldBox:{x:p.x-52,y:SPINE_Y-52,w:104,h:104}, pole:true};
+    g.addEventListener('pointerenter',()=>hoverOn(p.id));
+    g.addEventListener('pointerleave',hoverOff);
+    g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault(); openPop(p.id);} });
+  });
+
+  // семейства
+  FAMS.forEach((f,fi)=>{
+    const leaves=TESTS.filter(t=>t.fam===f.id);
+    const n=leaves.length;
+    const fr={leaves:[], fid:f.id};
+    const fg=el('g',{},world);
+    // стебель
+    const stemD=f.side<0
+      ? `M ${f.x} 744 C ${f.x} 706, ${f.x} 664, ${f.x} 608`
+      : `M ${f.x} 756 C ${f.x} 794, ${f.x} 836, ${f.x} 892`;
+    fr.stem=el('path',{d:stemD,fill:'none','stroke-linecap':'round',class:'enter-f',style:`--d:${.55+fi*.08}s`},fg);
+    if(f.orthogonal) fr.stem.setAttribute('stroke-dasharray','7 5');
+    P(fr.stem,'stroke',()=>hexA(PAL[state.theme].fam[f.id],.85));
+    // рельс к листьям
+    const railY2=f.side<0 ? (434-76*(n-1))+32 : 1002+76*(n-1)+32;
+    const railY1=f.side<0 ? 514 : 986;
+    fr.rail=el('line',{x1:f.x,y1:railY1,x2:f.x,y2:railY2,'stroke-linecap':'round',class:'enter-f',style:`--d:${.65+fi*.08}s`},fg);
+    P(fr.rail,'stroke',()=>hexA(PAL[state.theme].fam[f.id],.4));
+    // узел на оси
+    const jg=el('g',{class:'enter',style:`--d:${.45+fi*.07}s`},fg);
+    fr.halo=el('circle',{cx:f.x,cy:SPINE_Y,r:17,class:'halo',style:`--d:${fi*.33}s`},jg);
+    P(fr.halo,'fill',()=>PAL[state.theme].fam[f.id]);
+    fr.junction=el('rect',{x:f.x-6.5,y:SPINE_Y-6.5,width:13,height:13,transform:`rotate(45 ${f.x} ${SPINE_Y})`,'stroke-width':1.5},jg);
+    P(fr.junction,'fill',()=>PAL[state.theme].fam[f.id]);
+    P(fr.junction,'stroke',()=>PAL[state.theme].bgA);
+    // заголовок семейства
+    const hy=f.side<0?514:894;
+    const hg=el('g',{'data-id':'fam-'+f.id, tabindex:0, role:'button',
+      'aria-label':'Семейство: '+f.name+'. '+f.q},fg);
+    const hin=el('g',{class:'enter',style:`--d:${.7+fi*.08}s`},hg);
+    const hbase=el('rect',{x:f.x-120,y:hy,width:240,height:92,rx:14,class:'card','stroke-width':1.6},hin);
+    const htint=el('rect',{x:f.x-120,y:hy,width:240,height:92,rx:14,'pointer-events':'none'},hin);
+    P(hbase,'fill',()=>PAL[state.theme].surface);
+    P(hbase,'stroke',()=>PAL[state.theme].fam[f.id]);
+    P(htint,'fill',()=>hexA(PAL[state.theme].fam[f.id], state.theme==='dark'?.13:.08));
+    const badge=el('circle',{cx:f.x-94,cy:hy+27,r:13},hin);
+    P(badge,'fill',()=>PAL[state.theme].fam[f.id]);
+    const bnum=txt(f.x-94,hy+31,f.num,{'font-family':MONO,'font-size':11,'font-weight':700,'text-anchor':'middle'},hin);
+    P(bnum,'fill',()=>PAL[state.theme].poleInk);
+    const hname=txt(f.x-72,hy+33,f.name,{'font-family':SANS,'font-size':16.5,'font-weight':700},hin);
+    P(hname,'fill',()=>PAL[state.theme].fam[f.id]);
+    const hq=txt(f.x-104,hy+62,f.q,{'font-family':SERIF,'font-style':'italic','font-size':12.5},hin);
+    P(hq,'fill',()=>PAL[state.theme].muted);
+    const hcnt=txt(f.x+106,hy+80,n+' тест'+(n===1?'':(n<5?'а':'ов')),{'font-family':MONO,'font-size':10,'text-anchor':'end'},hin);
+    P(hcnt,'fill',()=>PAL[state.theme].muted);
+    fr.header=hg; fr.headerCard=hbase;
+    refs['fam-'+f.id]={g:hg, card:hbase, fam:f.id, worldBox:{x:f.x-120,y:hy,w:240,h:92}, isFam:true};
+    hg.addEventListener('pointerenter',()=>hoverOn('fam-'+f.id));
+    hg.addEventListener('pointerleave',hoverOff);
+    hg.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault(); openPop('fam-'+f.id);} });
+    // листья
+    leaves.forEach((t,li)=>{
+      const ly=f.side<0 ? 434-76*li : 1002+76*li;
+      const lx=f.x-120;
+      const lg=el('g',{'data-id':t.id, tabindex:0, role:'button',
+        'aria-label':t.name.join(' ')+'. '+t.q+' Статус: '+(t.stl||ST[t.st].label)},fg);
+      const lin=el('g',{class:'enter',style:`--d:${.8+fi*.08+li*.06}s`},lg);
+      const card=el('rect',{x:lx,y:ly,width:240,height:64,rx:11,class:'card','stroke-width':1.2},lin);
+      if(t.special) card.setAttribute('stroke-dasharray','5 4');
+      P(card,'fill',()=>PAL[state.theme].surface);
+      P(card,'stroke',()=>PAL[state.theme].hair2);
+      const acc=el('rect',{x:lx+7,y:ly+12,width:4,height:40,rx:2},lin);
+      P(acc,'fill',()=>PAL[state.theme].fam[f.id]);
+      const nameEls=[];
+      const two=t.name.length>1;
+      t.name.forEach((line,ni)=>{
+        const ne=txt(lx+20, ly+(two?25:31)+ni*19, line,{'font-family':SANS,'font-size':15.5,'font-weight':600,class:'lname'},lin);
+        P(ne,'fill',()=>PAL[state.theme].text);
+        nameEls.push(ne);
+      });
+      const me=txt(lx+20, ly+55, t.meta,{'font-family':MONO,'font-size':11,class:'lmeta'},lin);
+      P(me,'fill',()=>PAL[state.theme].muted);
+      const stg=el('g',{class:'stglyph'},lin);
+      drawStatusGlyph(stg, lx+222, ly+17, t.st);
+      const sw=txt(lx+226, ly+55, t.stl||ST[t.st].label,{'font-family':MONO,'font-size':10.5,'font-weight':600,'text-anchor':'end',class:'stword'},lin);
+      P(sw,'fill',()=>stColor(t.st));
+      refs[t.id]={g:lg, card:card, nameEls:nameEls, metaEl:me, stWord:sw, stGlyph:stg,
+        fam:f.id, worldBox:{x:lx,y:ly,w:240,h:64}, two:two, test:t};
+      fr.leaves.push(refs[t.id]);
+      lg.addEventListener('pointerenter',()=>hoverOn(t.id));
+      lg.addEventListener('pointerleave',hoverOff);
+      lg.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault(); openPop(t.id);} });
+    });
+    // bbox семейства
+    const ys=[hy,hy+92, ...fr.leaves.map(l=>l.worldBox.y), ...fr.leaves.map(l=>l.worldBox.y+64), SPINE_Y-17, SPINE_Y+17];
+    fr.box={x:f.x-130, y:Math.min(...ys)-10, w:260, h:Math.max(...ys)-Math.min(...ys)+20};
+    famRefs[f.id]=fr;
+  });
+
+  // кольцо выделения
+  selring=el('rect',{id:'selring',rx:14,fill:'none','stroke-width':2,'stroke-dasharray':'7 6',class:'ants',visibility:'hidden'},world);
+  P(selring,'stroke',()=>PAL[state.theme].sel);
+
+  // легенда
+  legendG=el('g',{class:'enter-f',style:'--d:1.6s'},world);
+  refs.legLine=el('line',{x1:60,y1:1392,x2:2340,y2:1392,'stroke-width':1},legendG);
+  P(refs.legLine,'stroke',()=>PAL[state.theme].hair);
+  stLegendG=el('g',{},legendG);
+  const legItems=[['pass','пройден'],['part','спорно / частично'],['fail','не пройден'],['concept','концепт · мысленный эксперимент'],['proc','процесс · метрика']];
+  let lx=60;
+  legItems.forEach(([st,label])=>{
+    const g=el('g',{},stLegendG);
+    drawStatusGlyph(g, lx+8, 1420, st);
+    const t=txt(lx+24, 1425, label,{'font-family':SANS,'font-size':12.5},g);
+    P(t,'fill',()=>PAL[state.theme].muted);
+    lx+=label.length*7.2+58;
+  });
+  refs.orthNote=txt(1560,1425,'⊥ — семейство ортогонально оси (пунктир)',{'font-family':SANS,'font-size':12.5},legendG);
+  P(refs.orthNote,'fill',()=>PAL[state.theme].muted);
+  refs.srcLine=txt(60,1462,'Turing 1950 · Harnad 1991 · Searle 1980 · Levesque 2011 · Riedl 2014 · Schneider–Turner 2018 · Butlin et al. 2023 · Jones–Bergen 2025 · Bartonek 2026 · METR 2026',{'font-family':MONO,'font-size':11},legendG);
+  P(refs.srcLine,'fill',()=>PAL[state.theme].muted);
+  refs.axisNote=txt(2340,1462,'составлено по материалам дискуссии «AGI и Абсолютный дух»',{'font-family':SERIF,'font-style':'italic','font-size':12,'text-anchor':'end'},legendG);
+  P(refs.axisNote,'fill',()=>PAL[state.theme].muted);
+}
+function spiralPath(cx,cy,turns,rMax,step){
+  let d=`M ${cx} ${cy}`;
+  const steps=turns*24;
+  for(let i=1;i<=steps;i++){
+    const a=i/24*Math.PI*2, r=rMax*i/steps;
+    d+=` L ${(cx+Math.cos(a)*r).toFixed(1)} ${(cy+Math.sin(a)*r).toFixed(1)}`;
+  }
+  return d;
+}
+function drawStatusGlyph(g,cx,cy,st){
+  g.innerHTML='';
+  const c=()=>stColor(st);
+  let e;
+  if(st==='pass'){ e=el('circle',{cx,cy,r:5.5},g); P(e,'fill',c); }
+  else if(st==='part'){
+    e=el('circle',{cx,cy,r:5.5,fill:'none','stroke-width':1.6},g); P(e,'stroke',c);
+    const h=el('path',{d:`M ${cx} ${cy-5.5} A 5.5 5.5 0 0 0 ${cx} ${cy+5.5} Z`},g); P(h,'fill',c);
+  }
+  else if(st==='fail'){ e=el('circle',{cx,cy,r:5.5,fill:'none','stroke-width':1.8},g); P(e,'stroke',c); }
+  else if(st==='concept'){ e=el('rect',{x:cx-5,y:cy-5,width:10,height:10,fill:'none','stroke-width':1.7,transform:`rotate(45 ${cx} ${cy})`},g); P(e,'stroke',c); }
+  else { e=el('rect',{x:cx-5,y:cy-5,width:10,height:10,rx:2,fill:'none','stroke-width':1.7},g); P(e,'stroke',c); }
+}
+
+/* ================================================================
+   ПОКРАСКА / СОСТОЯНИЕ
+   ================================================================ */
+function paint(){
+  const pal=PAL[state.theme];
+  document.body.dataset.theme=state.theme;
+  document.body.classList.toggle('flat', !state.gradient);
+  document.body.classList.toggle('nograin', !state.grain);
+  document.body.style.setProperty('--glowpx', (state.glow*0.14)+'px');
+  // градиенты
+  refs.bgStopA.setAttribute('stop-color',pal.bgA);
+  refs.bgStopB.setAttribute('stop-color',pal.bgB);
+  refs.radA1.setAttribute('stop-color', state.theme==='dark'?'#4DA3FF':'#1D63C8');
+  refs.radA1.setAttribute('stop-opacity', state.theme==='dark'?.09:.07);
+  refs.radB1.setAttribute('stop-color', state.theme==='dark'?'#FF4D5E':'#C9203A');
+  refs.radB1.setAttribute('stop-opacity', state.theme==='dark'?.08:.05);
+  refs.sgA.setAttribute('stop-color',pal.fam.imit);
+  refs.sgB.setAttribute('stop-color',pal.fam.conscious);
+  refs.sgC.setAttribute('stop-color',pal.fam.subject);
+  bgRect.setAttribute('fill', state.gradient?'url(#bgGrad)':pal.bgFlat);
+  refs.radARect.style.display=state.gradient?'':'none';
+  refs.radBRect.style.display=state.gradient?'':'none';
+  grainRect.setAttribute('opacity', state.grain?(state.theme==='dark'?.05:.06):0);
+  gridRect.style.display=state.grid?'':'none';
+  refs.guides.style.display=state.grid?'':'none';
+  refs.gridPath.setAttribute('stroke',hexA(pal.text,.05));
+  refs.glowBlur.setAttribute('stdDeviation',(state.glow*0.1).toFixed(2));
+  spineGlow.setAttribute('opacity',(state.glow/100*.5).toFixed(2));
+  flowDot.setAttribute('opacity', state.anim?(.4+state.glow/100*.5).toFixed(2):0);
+  svg.classList.toggle('anim-on', state.anim);
+  legendG.style.display=state.legend?'':'none';
+  stLegendG.style.display=state.statuses?'':'none';
+  // все зарегистрированные paintables
+  paintables.forEach(p=>p.el.setAttribute(p.attr, p.fn()));
+  // подписи, статусы, фокус, поиск
+  const q=state.search.trim().toLowerCase();
+  const metaVisible=state.meta && state.labelK<=1.12;
+  let hits=0;
+  const hitIds=new Set();
+  TESTS.forEach(t=>{
+    const hay=(t.name.join(' ')+' '+t.meta+' '+t.q).toLowerCase();
+    if(q && hay.includes(q)){ hitIds.add(t.id); hits++; }
+  });
+  POLES.forEach(p=>{ if(q && (p.name+' '+p.meta+' '+p.q).toLowerCase().includes(q)){ hitIds.add(p.id); hits++; } });
+  const searchActive=q.length>0;
+  document.getElementById('searchCount').textContent=searchActive?('найдено: '+hits):'';
+  document.getElementById('searchClear').style.display=searchActive?'block':'none';
+  FAMS.forEach(f=>{
+    const fr=famRefs[f.id];
+    const famDim=state.spotlight && state.spotlight!==f.id;
+    const anyHit=fr.leaves.some(l=>hitIds.has(l.test.id));
+    const stemOp=famDim?.12:(searchActive&&!anyHit?.25:.85);
+    fr.stem.setAttribute('opacity',stemOp);
+    fr.rail.setAttribute('opacity',famDim?.1:(searchActive&&!anyHit?.2:.4));
+    fr.junction.setAttribute('opacity',famDim?.2:1);
+    fr.halo.style.display=(!famDim&&state.anim)?'':'none';
+    fr.header.setAttribute('opacity',famDim?.18:(searchActive&&!anyHit?.35:1));
+    fr.leaves.forEach(l=>{
+      const hit=hitIds.has(l.test.id);
+      const dim=famDim?.14:(searchActive&&!hit?.16:1);
+      l.g.setAttribute('opacity',dim);
+      l.card.setAttribute('stroke-width', hit?2.2:1.2);
+      l.card.setAttribute('stroke', hit?pal.sel:(l.hover?pal.fam[f.id]:pal.hair2));
+      l.nameEls.forEach((ne,ni)=>{
+        ne.setAttribute('font-size',(15.5*state.labelK).toFixed(1));
+        ne.setAttribute('y', l.worldBox.y+(l.two?25:31)+ni*19*state.labelK);
+      });
+      l.metaEl.style.display=metaVisible?'':'none';
+      l.stWord.style.display=(state.statuses&&metaVisible)?'':'none';
+      l.stGlyph.style.display=state.statuses?'':'none';
+    });
+  });
+  POLES.forEach(p=>{
+    const r=refs[p.id];
+    const dim=state.spotlight?.35:(searchActive&&!hitIds.has(p.id)?.3:1);
+    r.g.setAttribute('opacity',dim);
+  });
+  // чипы
+  document.querySelectorAll('#chips .chip[data-fam]').forEach(ch=>{
+    ch.classList.toggle('active', state.spotlight===ch.dataset.fam);
+  });
+  document.querySelector('#chips .chip.all').classList.toggle('active', !state.spotlight);
+  // тема-сегмент
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('active', b.dataset.th===state.theme));
+  // значения
+  document.getElementById('glowVal').textContent=state.glow;
+  document.getElementById('branchVal').textContent=state.branch.toFixed(1);
+  document.getElementById('labelVal').textContent=Math.round(state.labelK*100)+'%';
+  // толщина ветвей
+  Object.values(famRefs).forEach(fr=>{
+    fr.stem.setAttribute('stroke-width',state.branch);
+    fr.rail.setAttribute('stroke-width',Math.max(1,state.branch*.7));
+  });
+  // перечитать попапы (цвета)
+  refreshPopColors();
+}
+function hoverStyle(id,on){
+  const r=refs[id]; if(!r) return;
+  r.hover=on;
+  const pal=PAL[state.theme];
+  if(r.isFam||r.pole){
+    r.card.setAttribute('stroke-width',on?3:(r.pole?2.5:1.6));
+    r.g.style.filter=on&&state.glow>0?`drop-shadow(0 0 ${state.glow*.14}px ${hexA(pal.fam[r.fam],.8)})`:'';
+  }else{
+    const hit=r.card.getAttribute('stroke')===pal.sel;
+    if(!hit) r.card.setAttribute('stroke', on?pal.fam[r.fam]:pal.hair2);
+    r.card.setAttribute('stroke-width',on?2:1.2);
+    r.g.style.filter=on&&state.glow>0?`drop-shadow(0 0 ${state.glow*.14}px ${hexA(pal.fam[r.fam],.7)})`:'';
+  }
+}
+
+/* ================================================================
+   ВИД: PAN / ZOOM
+   ================================================================ */
+function stageSize(){ return {w:stage.clientWidth, h:stage.clientHeight}; }
+function computeFit(){
+  const s=stageSize(), pad=26;
+  fitK=Math.min((s.w-pad*2)/W,(s.h-pad*2)/H);
+  return {k:fitK, x:(s.w-W*fitK)/2, y:(s.h-H*fitK)/2};
+}
+function fitView(snap){
+  const f=computeFit();
+  target.k=f.k; target.x=f.x; target.y=f.y;
+  if(snap){ view.k=f.k; view.x=f.x; view.y=f.y; applyView(); }
+  userView=false; syncZoomUI();
+}
+function applyView(){
+  world.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.k})`);
+}
+function syncZoomUI(){
+  const pct=Math.round(target.k/fitK*100);
+  document.getElementById('zoomVal').textContent=pct+'%';
+  document.getElementById('zoomStatus').textContent=pct+'%';
+  const zr=document.getElementById('zoomRange');
+  zr.value=clamp(pct,50,300);
+}
+function zoomAt(cx,cy,factor){
+  const nk=clamp(target.k*factor, fitK*.5, fitK*3.2);
+  const wx=(cx-target.x)/target.k, wy=(cy-target.y)/target.k;
+  target.k=nk; target.x=cx-wx*nk; target.y=cy-wy*nk;
+  userView=true; syncZoomUI();
+}
+function flyTo(box, maxK){
+  const s=stageSize();
+  const k=clamp(Math.min((s.w-80)/box.w,(s.h-80)/box.h)*.9, fitK, maxK||fitK*2.2);
+  target.k=k;
+  target.x=s.w/2-(box.x+box.w/2)*k;
+  target.y=s.h/2-(box.y+box.h/2)*k;
+  userView=true; syncZoomUI();
+}
+function screenBox(wb){
+  return {left:wb.x*view.k+view.x, top:wb.y*view.k+view.y,
+    right:(wb.x+wb.w)*view.k+view.x, bottom:(wb.y+wb.h)*view.k+view.y};
+}
+
+/* ================================================================
+   ЦИКЛ АНИМАЦИИ
+   ================================================================ */
+let lastT=performance.now(), flowT=0, viewDirty=true;
+function loop(now){
+  const dt=Math.min(.05,(now-lastT)/1000); lastT=now;
+  let moved=false;
+  if(Math.abs(view.k-target.k)>1e-4||Math.abs(view.x-target.x)>.1||Math.abs(view.y-target.y)>.1){
+    const f=reduced?1:.18;
+    view.k+=(target.k-view.k)*f; view.x+=(target.x-view.x)*f; view.y+=(target.y-view.y)*f;
+    if(Math.abs(view.k-target.k)<1e-4){view.k=target.k;view.x=target.x;view.y=target.y;}
+    applyView(); moved=true; viewDirty=true;
+  }
+  if(state.anim && !document.hidden){
+    flowT=(flowT+dt/12)%1;
+    flowDot.setAttribute('cx',(174+flowT*2052).toFixed(1));
+    particles.forEach(p=>{
+      p.y-=p.vy*dt; p.ph+=dt*.6;
+      if(p.y<118){ p.y=1385; p.x=80+Math.random()*(W-160); }
+      p.el.setAttribute('cx',(p.x+Math.sin(p.ph)*9).toFixed(1));
+      p.el.setAttribute('cy',p.y.toFixed(1));
+      p.el.setAttribute('opacity',p.o.toFixed(2));
+    });
+  } else {
+    particles.forEach(p=>p.el.setAttribute('opacity',0));
+  }
+  if(moved && activePop) positionPop(activePop);
+  requestAnimationFrame(loop);
+}
+
+/* ================================================================
+   ПОINTER-ВЗАИМОДЕЙСТВИЕ СО СЦЕНОЙ
+   ================================================================ */
+const pointers=new Map();
+let downInfo=null, pinch0=null;
+svg.addEventListener('pointerdown',e=>{
+  ensureAudio();
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  svg.setPointerCapture(e.pointerId);
+  hideTip();
+  if(pointers.size===1){
+    downInfo={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,moved:false,target:e.target};
+    svg.classList.add('panning');
+  }else if(pointers.size===2){
+    const pts=[...pointers.values()];
+    pinch0={d:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y), k:view.k,
+      mx:(pts[0].x+pts[1].x)/2, my:(pts[0].y+pts[1].y)/2, vx:view.x, vy:view.y};
+    downInfo=null;
+  }
+});
+svg.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId)){ return; }
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const sr=stage.getBoundingClientRect();
+  if(pointers.size===2 && pinch0){
+    const pts=[...pointers.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    const mx=(pts[0].x+pts[1].x)/2-sr.left, my=(pts[0].y+pts[1].y)/2-sr.top;
+    const nk=clamp(pinch0.k*d/pinch0.d, fitK*.5, fitK*3.2);
+    const p0x=pinch0.mx-sr.left, p0y=pinch0.my-sr.top;
+    const wx=(p0x-pinch0.vx)/pinch0.k, wy=(p0y-pinch0.vy)/pinch0.k;
+    view.k=target.k=nk; view.x=target.x=mx-wx*nk; view.y=target.y=my-wy*nk;
+    applyView(); userView=true; syncZoomUI();
+    return;
+  }
+  if(downInfo){
+    const dx=e.clientX-downInfo.x, dy=e.clientY-downInfo.y;
+    if(!downInfo.moved && Math.hypot(dx,dy)>5) downInfo.moved=true;
+    if(downInfo.moved){
+      view.x=target.x=downInfo.vx+dx; view.y=target.y=downInfo.vy+dy;
+      applyView(); userView=true;
+      if(activePop) positionPop(activePop);
+    }
+  }
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size<2) pinch0=null;
+  if(pointers.size===0){
+    svg.classList.remove('panning');
+    if(downInfo && !downInfo.moved){
+      const node=downInfo.target.closest ? downInfo.target.closest('[data-id]') : null;
+      if(node){ openPop(node.getAttribute('data-id')); }
+      else closeActive();
+    }
+    downInfo=null;
+  }
+}
+svg.addEventListener('pointerup',endPointer);
+svg.addEventListener('pointercancel',endPointer);
+svg.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const sr=stage.getBoundingClientRect();
+  zoomAt(e.clientX-sr.left, e.clientY-sr.top, Math.exp(-e.deltaY*0.0013));
+},{passive:false});
+
+/* ================================================================
+   HOVER / TOOLTIP
+   ================================================================ */
+let hoverId=null, tipTimer=null;
+function hoverOn(id){
+  if(downInfo&&downInfo.moved) return;
+  if(hoverId&&hoverId!==id) hoverStyle(hoverId,false);
+  hoverId=id; hoverStyle(id,true);
+  const r=refs[id];
+  const name=r.pole?byId[id].name:(r.isFam?famById[r.fam].name:r.test.name.join(' '));
+  document.getElementById('hoverName').textContent=name;
+  clearTimeout(tipTimer);
+  tipTimer=setTimeout(()=>{
+    let html='';
+    if(r.test){
+      const t=r.test;
+      html=`<div class="tname">${t.name.join(' ')}</div><div class="tq">${t.q}</div>
+        <div class="tst" style="color:${stColor(t.st)}">${(t.stl||ST[t.st].label).toUpperCase()}</div>
+        <div class="hint">клик — карточка</div>`;
+    }else if(r.isFam){
+      const f=famById[r.fam];
+      html=`<div class="tname">${f.num} · ${f.name}</div><div class="tq">${f.q}</div><div class="hint">клик — о семействе</div>`;
+    }else{
+      const p=byId[id];
+      html=`<div class="tname">${p.name}</div><div class="tq">${p.q}</div><div class="hint">клик — о полюсе</div>`;
+    }
+    tip.innerHTML=html; tip.style.opacity=1;
+  },140);
+}
+function hoverOff(){
+  clearTimeout(tipTimer); hideTip();
+  if(hoverId){ hoverStyle(hoverId,false); hoverId=null; }
+  document.getElementById('hoverName').textContent='ось: имитация ⟶ субъектность';
+}
+function hideTip(){ tip.style.opacity=0; }
+window.addEventListener('pointermove',e=>{
+  if(tip.style.opacity==='1'){
+    const tw=tip.offsetWidth, th=tip.offsetHeight;
+    tip.style.left=clamp(e.clientX+16,8,window.innerWidth-tw-8)+'px';
+    tip.style.top=clamp(e.clientY+18,8,window.innerHeight-th-8)+'px';
+  }
+});
+
+/* ================================================================
+   ВСПЛЫВАЮЩИЕ ОКНА
+   ================================================================ */
+let activePop=null, pinnedPops=[], zTop=60;
+const popsById={};
+function seriesOf(id){
+  const r=refs[id];
+  if(r.pole) return POLES.map(p=>p.id);
+  if(r.isFam) return FAMS.map(f=>'fam-'+f.id);
+  return TESTS.filter(t=>t.fam===r.fam).map(t=>t.id);
+}
+function openPop(id){
+  const r=refs[id]; if(!r) return;
+  hideTip();
+  if(popsById[id]){ // уже закреплено — подсветить
+    const p=popsById[id]; p.el.style.zIndex=++zTop;
+    p.el.animate([{transform:'scale(1)'},{transform:'scale(1.02)'},{transform:'scale(1)'}],{duration:220});
+    setActiveRing(id); sndOpen(r.fam); return;
+  }
+  closeActive(true);
+  const pop=createPop(id,false);
+  activePop=pop;
+  positionPop(pop);
+  setActiveRing(id);
+  sndOpen(r.fam);
+  updateCloseAll();
+}
+function setActiveRing(id){
+  const r=refs[id];
+  const b=r.worldBox;
+  selring.setAttribute('x',b.x-6); selring.setAttribute('y',b.y-6);
+  selring.setAttribute('width',b.w+12); selring.setAttribute('height',b.h+12);
+  selring.setAttribute('visibility','visible');
+}
+function closeActive(silent){
+  if(!activePop) return;
+  const p=activePop; activePop=null;
+  removePop(p);
+  if(!silent){ sndClose(); }
+  selring.setAttribute('visibility','hidden');
+  updateCloseAll();
+}
+function removePop(p){
+  delete popsById[p.id];
+  pinnedPops=pinnedPops.filter(x=>x!==p);
+  p.el.remove();
+}
+function closeAllPops(){
+  closeActive(true);
+  [...pinnedPops].forEach(removePop);
+  selring.setAttribute('visibility','hidden');
+  updateCloseAll(); sndClose();
+}
+function updateCloseAll(){
+  document.getElementById('closeAll').style.display=(activePop||pinnedPops.length)?'inline':'none';
+}
+function createPop(id,pinned){
+  const r=refs[id];
+  const fc=r.fam?famColor(r.fam):PAL[state.theme].sel;
+  const div=document.createElement('div');
+  div.className='pop'+(pinned?' pinned':'');
+  div.style.setProperty('--popc',fc);
+  div.style.zIndex=++zTop;
+  div.innerHTML=popHTML(id);
+  stage.appendChild(div);
+  const pop={id, el:div, pinned, fam:r.fam};
+  popsById[id]=pop;
+  if(pinned) pinnedPops.push(pop);
+  wirePop(pop);
+  return pop;
+}
+function popHTML(id){
+  const r=refs[id];
+  const series=seriesOf(id), idx=series.indexOf(id);
+  let famTag='', title='', meta='', body='';
+  const field=(l,v,cls)=>`<div class="field"><div class="fl">${l}</div><div class="fv ${cls||''}">${v}</div></div>`;
+  const relChips=rels=>{
+    if(!rels||!rels.length) return '';
+    const chips=rels.map(rid=>{
+      const rr=refs[rid]; const c=rr.fam?famColor(rr.fam):PAL[state.theme].sel;
+      const nm=rr.pole?byId[rid].name:(rr.isFam?famById[rr.fam].name:byId[rid].name.join(' '));
+      return `<button class="rel" data-rel="${rid}" style="--rc:${c}"><i></i>${nm}</button>`;
+    }).join('');
+    return `<div class="field"><div class="fl">Связано</div><div class="relwrap">${chips}</div></div>`;
+  };
+  if(r.test){
+    const t=r.test, f=famById[t.fam];
+    famTag=`${f.num} · ${f.name}`; title=t.name.join(' '); meta=t.meta;
+    const sc=stColor(t.st);
+    body+=field('Вопрос',t.q,'serifq');
+    body+=field('Критерий',t.crit);
+    body+=`<div class="field"><div class="fl">Статус</div>
+      <span class="stchip" style="color:${sc}"><i></i>${t.stl||ST[t.st].label}</span>
+      <div class="fv">${t.status}</div></div>`;
+    body+=field('Предел и критика',t.critique);
+    if(t.sections){
+      body+=`<div class="field"><div class="fl">Четыре секции интервью</div>
+        <ol class="seclist">${t.sections.map(s=>`<li><b>${s[0]}</b>${s[1]}</li>`).join('')}</ol></div>`;
+    }
+    body+=field('Источник',t.src,'src');
+    body+=relChips(t.rel);
+  }else if(r.isFam){
+    const f=famById[r.fam];
+    const leaves=TESTS.filter(t=>t.fam===f.id);
+    famTag=`Семейство ${f.num}`; title=f.name; meta=leaves.length+' тестов · '+f.q;
+    body+=field('О чём это семейство',f.desc);
+    body+=field('На оси',f.axis,'serifq');
+    body+=`<div class="field"><div class="fl">Тесты семейства</div><div class="tlist">${
+      leaves.map(t=>`<button class="titem" data-open="${t.id}">
+        <span>${t.name.join(' ')}</span>
+        <span class="st" style="color:${stColor(t.st)}">${t.stl||ST[t.st].label}</span></button>`).join('')
+    }</div></div>`;
+  }else{
+    const p=byId[id];
+    famTag='Полюс оси'; title=p.name; meta=p.meta;
+    body+=field('Вопрос',p.q,'serifq');
+    body+=field('Суть',p.crit);
+    body+=field('Сегодня',p.status);
+    body+=field('Значение для карты',p.critique);
+    body+=field('Источник',p.src,'src');
+    body+=relChips(p.rel);
+  }
+  const pinTitle=pinned?'Открепить':'Закрепить окно (можно сравнивать рядом)';
+  return `
+   <div class="pop-head">
+     <div class="htxt"><div class="fam">${famTag}</div><h2>${title}</h2><div class="meta">${meta}</div></div>
+     <div class="hctl">
+       <button class="pbtn locate" data-act="locate" title="Показать узел на схеме">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+       </button>
+       <button class="pbtn pin ${pinned?'on':''}" data-act="pin" title="${pinTitle}">
+         <svg viewBox="0 0 24 24" fill="${pinned?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 17v5M7 4h10l-1.5 7.5 2.5 2.5H6l2.5-2.5z"/></svg>
+       </button>
+       <button class="pbtn" data-act="close" title="Закрыть (Esc)">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+       </button>
+     </div>
+   </div>
+   <div class="pop-body">${body}</div>
+   <div class="pop-foot">
+     <div class="nav">
+       <button class="pbtn" data-act="prev" title="Предыдущий в группе">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg>
+       </button>
+       <button class="pbtn" data-act="next" title="Следующий в группе">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m10 6 6 6-6 6"/></svg>
+       </button>
+     </div>
+     <div class="cnt">${idx+1} / ${series.length}${pinned?' · закреплено':''}</div>
+   </div>`;
+}
+function wirePop(pop){
+  const elx=pop.el;
+  elx.addEventListener('pointerdown',()=>{ elx.style.zIndex=++zTop; ensureAudio(); });
+  elx.addEventListener('click',e=>{
+    const rel=e.target.closest('[data-rel],[data-open]');
+    if(rel){
+      const id=rel.getAttribute('data-rel')||rel.getAttribute('data-open');
+      openPop(id);
+      const wb=refs[id].worldBox;
+      flyTo({x:wb.x-160,y:wb.y-120,w:wb.w+320,h:wb.h+240}, Math.max(view.k,fitK*1.6));
+      return;
+    }
+    const act=e.target.closest('[data-act]');
+    if(!act) return;
+    const a=act.getAttribute('data-act');
+    if(a==='close'){
+      if(pop===activePop) closeActive(); else { removePop(pop); updateCloseAll(); sndClose(); }
+    }
+    else if(a==='pin'){ togglePin(pop); }
+    else if(a==='locate'){
+      const wb=refs[pop.id].worldBox;
+      flyTo({x:wb.x-170,y:wb.y-130,w:wb.w+340,h:wb.h+260}, Math.max(view.k,fitK*1.7));
+      sndToggle(true);
+    }
+    else if(a==='prev'||a==='next'){
+      const s=seriesOf(pop.id), i=s.indexOf(pop.id);
+      const nid=s[(i+(a==='next'?1:-1)+s.length)%s.length];
+      rerenderPop(pop,nid);
+    }
+  });
+  // перетаскивание закреплённых
+  const head=elx.querySelector('.pop-head');
+  let drag=null;
+  head.addEventListener('pointerdown',e=>{
+    if(!pop.pinned || e.target.closest('button')) return;
+    const sr=stage.getBoundingClientRect();
+    drag={dx:e.clientX-sr.left-elx.offsetLeft, dy:e.clientY-sr.top-elx.offsetTop};
+    head.setPointerCapture(e.pointerId);
+    head.style.cursor='grabbing';
+    e.preventDefault();
+  });
+  head.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    const sr=stage.getBoundingClientRect();
+    elx.style.left=clamp(e.clientX-sr.left-drag.dx,4,sr.width-elx.offsetWidth-4)+'px';
+    elx.style.top=clamp(e.clientY-sr.top-drag.dy,4,sr.height-60)+'px';
+  });
+  const stopDrag=()=>{ drag=null; head.style.cursor=''; };
+  head.addEventListener('pointerup',stopDrag);
+  head.addEventListener('pointercancel',stopDrag);
+}
+function rerenderPop(pop,newId){
+  const oldId=pop.id;
+  delete popsById[oldId];
+  pop.id=newId; popsById[newId]=pop;
+  const r=refs[newId];
+  pop.fam=r.fam;
+  pop.el.style.setProperty('--popc', r.fam?famColor(r.fam):PAL[state.theme].sel);
+  pop.el.innerHTML=popHTML(newId);
+  // перепривязать (заменить узел целиком проще)
+  const wasPinned=pop.pinned;
+  const left=pop.el.style.left, top=pop.el.style.top;
+  pop.el.remove();
+  const np=createPop(newId,wasPinned);
+  np.el.style.zIndex=++zTop;
+  if(wasPinned){ np.el.style.left=left; np.el.style.top=top; }
+  else { activePop=np; positionPop(np); }
+  setActiveRing(newId);
+  sndNav();
+}
+function togglePin(pop){
+  if(!pop.pinned){
+    if(pinnedPops.length>=3){ toast('Закреплено максимум 3 окна — открепите одно','warn'); return; }
+    // зафиксировать текущую позицию
+    const l=pop.el.offsetLeft, t=pop.el.offsetTop;
+    pop.pinned=true; pinnedPops.push(pop);
+    if(activePop===pop) activePop=null;
+    pop.el.classList.add('pinned');
+    pop.el.style.left=l+'px'; pop.el.style.top=t+'px';
+    const pb=pop.el.querySelector('.pin'); pb.classList.add('on'); pb.title='Открепить';
+    pop.el.querySelector('.pin svg').setAttribute('fill','currentColor');
+    pop.el.querySelector('.cnt').textContent+=' · закреплено';
+    selring.setAttribute('visibility','hidden');
+    sndPin(); toast('Окно закреплено — кликните другой узел для сравнения','ok');
+  }else{
+    pop.pinned=false;
+    pinnedPops=pinnedPops.filter(x=>x!==pop);
+    pop.el.classList.remove('pinned');
+    const pb=pop.el.querySelector('.pin'); pb.classList.remove('on');
+    pop.el.querySelector('.pin svg').setAttribute('fill','none');
+    // сделать активным, остальные активные закрыть
+    closeActive(true);
+    activePop=pop; positionPop(pop); setActiveRing(pop.id);
+    sndToggle(false);
+  }
+  updateCloseAll();
+}
+function positionPop(pop){
+  const sr=stageSize();
+  const elx=pop.el;
+  if(sr.w<640){ elx.classList.add('sheet'); return; }
+  elx.classList.remove('sheet');
+  const wb=refs[pop.id].worldBox;
+  const a=screenBox(wb);
+  const pw=elx.offsetWidth, ph=elx.offsetHeight;
+  let left=a.right+14, top=a.top-14;
+  if(left+pw>sr.w-8) left=a.left-14-pw;
+  if(left<8){ left=clamp(a.left,8,sr.w-pw-8); top=a.bottom+12; }
+  top=clamp(top,8,Math.max(8,sr.h-ph-8));
+  elx.style.left=left+'px'; elx.style.top=top+'px';
+}
+function refreshPopColors(){
+  [activePop,...pinnedPops].forEach(p=>{
+    if(!p) return;
+    const r=refs[p.id];
+    p.el.style.setProperty('--popc', r.fam?famColor(r.fam):PAL[state.theme].sel);
+    // обновить цветные элементы внутри
+    p.el.querySelectorAll('.stchip').forEach(ch=>{
+      const t=r.test; if(t) ch.style.color=stColor(t.st);
+    });
+    p.el.querySelectorAll('.rel').forEach(b=>{
+      const rr=refs[b.getAttribute('data-rel')];
+      if(rr) b.style.setProperty('--rc', rr.fam?famColor(rr.fam):PAL[state.theme].sel);
+    });
+    p.el.querySelectorAll('.titem .st').forEach(sp=>{
+      const btn=sp.closest('[data-open]');
+      const t=byId[btn.getAttribute('data-open')];
+      if(t) sp.style.color=stColor(t.st);
+    });
+  });
+}
+
+/* ================================================================
+   ЗВУК
+   ================================================================ */
+let AC=null, master=null;
+function ensureAudio(){
+  if(!AC){
+    try{
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain(); master.gain.value=state.sound?.13:0;
+      master.connect(AC.destination);
+    }catch(e){ AC=null; }
+  }
+  if(AC&&AC.state==='suspended') AC.resume();
+}
+function tone(freq,dur,type,vol,delay){
+  if(!AC||!state.sound) return;
+  const t0=AC.currentTime+(delay||0);
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type||'sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t0);
+  g.gain.linearRampToValueAtTime(vol||.5,t0+.012);
+  g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+  o.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0+dur+.05);
+}
+const NOTES=[392,440,494,523,587,659,740,784];
+function famNote(fid){ const i=FAMS.findIndex(f=>f.id===fid); return NOTES[i<0?3:i]; }
+function sndOpen(fid){ const f=famNote(fid); tone(f,.22,'triangle',.5); tone(f*1.5,.3,'sine',.28,.05); }
+function sndClose(){ tone(196,.1,'sine',.35); }
+function sndPin(){ tone(660,.07,'square',.18); tone(880,.09,'sine',.22,.05); }
+function sndToggle(on){ tone(on?540:380,.07,'sine',.3); }
+function sndNav(){ tone(520,.06,'triangle',.25); }
+function sndDice(){ [523,659,784].forEach((f,i)=>tone(f,.12,'triangle',.3,i*.07)); }
+function sndExport(){ [523,659,784].forEach((f,i)=>tone(f,.3,'sine',.22,i*.03)); }
+
+/* ================================================================
+   ТОСТЫ
+   ================================================================ */
+function toast(msg,kind,ms){
+  const box=document.getElementById('toasts');
+  while(box.children.length>=3) box.firstChild.remove();
+  const t=document.createElement('div');
+  t.className='toast'+(kind?' '+kind:'');
+  t.textContent=msg;
+  box.appendChild(t);
+  setTimeout(()=>{ t.classList.add('out'); setTimeout(()=>t.remove(),320); }, ms||2600);
+}
+
+/* ================================================================
+   ЭКСПОРТ (текущее состояние)
+   ================================================================ */
+function exportSVGString(){
+  const clone=svg.cloneNode(true);
+  clone.setAttribute('xmlns',NS);
+  clone.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  clone.setAttribute('width',W); clone.setAttribute('height',H);
+  clone.removeAttribute('role'); clone.removeAttribute('aria-label');
+  clone.classList.remove('panning');
+  const w=clone.querySelector('#world');
+  w.setAttribute('transform','translate(0 0) scale(1)');
+  const sr=clone.querySelector('#selring'); if(sr) sr.remove();
+  clone.querySelectorAll('.enter,.enter-f').forEach(g=>{
+    g.classList.remove('enter','enter-f'); g.removeAttribute('style');
+    g.style.opacity=1;
+  });
+  clone.querySelectorAll('[tabindex]').forEach(g=>{
+    g.removeAttribute('tabindex'); g.removeAttribute('role'); g.removeAttribute('aria-label');
+    g.style.filter='';
+  });
+  clone.querySelectorAll('g[data-id]').forEach(g=>g.removeAttribute('data-id'));
+  // снять hover-состояния
+  clone.querySelectorAll('rect.card,circle.card').forEach(c=>{ c.style.filter=''; });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);
+}
+function download(blob,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1200);
+}
+function doCopy(){
+  ensureAudio();
+  const s=exportSVGString();
+  const ok=()=>{ toast('SVG скопирован — тема, статусы и фокус сохранены','ok'); sndExport(); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(s).then(ok).catch(()=>fallbackCopy(s,ok));
+  }else fallbackCopy(s,ok);
+}
+function fallbackCopy(s,ok){
+  const ta=document.createElement('textarea');
+  ta.value=s; ta.style.position='fixed'; ta.style.opacity=0;
+  document.body.appendChild(ta); ta.select();
+  let done=false;
+  try{ done=document.execCommand('copy'); }catch(e){}
+  ta.remove();
+  if(done) ok(); else toast('Не удалось скопировать — используйте «Скачать SVG»','warn');
+}
+function doSVG(){
+  ensureAudio();
+  download(new Blob([exportSVGString()],{type:'image/svg+xml;charset=utf-8'}),'taksonomiya-testov-ii.svg');
+  toast('SVG сохранён в текущем состоянии','ok'); sndExport();
+}
+function doPNG(){
+  ensureAudio();
+  const s=exportSVGString();
+  const url=URL.createObjectURL(new Blob([s],{type:'image/svg+xml;charset=utf-8'}));
+  const img=new Image();
+  img.onload=()=>{
+    try{
+      const c=document.createElement('canvas');
+      c.width=W*2; c.height=H*2;
+      const ctx=c.getContext('2d');
+      ctx.drawImage(img,0,0,c.width,c.height);
+      c.toBlob(b=>{
+        if(b){ download(b,'taksonomiya-testov-ii.png'); toast('PNG сохранён (4800×3000)','ok'); sndExport(); }
+        else toast('PNG не удался — сохраните SVG','warn');
+        URL.revokeObjectURL(url);
+      },'image/png');
+    }catch(e){ toast('PNG не удался — сохраните SVG','warn'); URL.revokeObjectURL(url); }
+  };
+  img.onerror=()=>{ toast('PNG не удался — сохраните SVG','warn'); URL.revokeObjectURL(url); };
+  img.src=url;
+}
+
+/* ================================================================
+   ПАНЕЛЬ УПРАВЛЕНИЯ
+   ================================================================ */
+function buildChips(){
+  const box=document.getElementById('chips');
+  const all=document.createElement('button');
+  all.className='chip all active'; all.textContent='Все семейства';
+  all.addEventListener('click',()=>{ state.spotlight=null; paint(); fitView(); sndToggle(true); });
+  box.appendChild(all);
+  FAMS.forEach(f=>{
+    const b=document.createElement('button');
+    b.className='chip'; b.dataset.fam=f.id;
+    b.innerHTML=`<span class="dot"></span><span class="n">${f.num}</span><span>${f.name.replace(' ⊥','')}</span>`;
+    b.addEventListener('click',()=>{
+      ensureAudio();
+      if(state.spotlight===f.id){ state.spotlight=null; paint(); fitView(); sndToggle(false); }
+      else{
+        state.spotlight=f.id; paint();
+        flyTo(famRefs[f.id].box, fitK*2.4);
+        sndToggle(true);
+      }
+      b.querySelector('.dot').style.background=famColor(f.id);
+      b.style.setProperty('--chipc',famColor(f.id));
+    });
+    box.appendChild(b);
+  });
+  syncChipColors();
+}
+function syncChipColors(){
+  document.querySelectorAll('#chips .chip[data-fam]').forEach(ch=>{
+    const c=famColor(ch.dataset.fam);
+    ch.querySelector('.dot').style.background=c;
+    ch.style.setProperty('--chipc',c);
+  });
+}
+function syncControls(){
+  document.getElementById('tGrad').checked=state.gradient;
+  document.getElementById('tGrain').checked=state.grain;
+  document.getElementById('tGrid').checked=state.grid;
+  document.getElementById('tAnim').checked=state.anim;
+  document.getElementById('tLegend').checked=state.legend;
+  document.getElementById('tStatus').checked=state.statuses;
+  document.getElementById('tMeta').checked=state.meta;
+  document.getElementById('glowRange').value=state.glow;
+  document.getElementById('branchRange').value=Math.round(state.branch*10);
+  document.getElementById('labelRange').value=Math.round(state.labelK*100);
+  document.getElementById('search').value=state.search;
+  document.getElementById('soundBtn').setAttribute('aria-pressed',state.sound);
+  syncChipColors(); syncZoomUI();
+}
+function wireControls(){
+  const on=(id,fn)=>document.getElementById(id).addEventListener('input',fn);
+  const toggle=(id,key)=>document.getElementById(id).addEventListener('change',e=>{
+    state[key]=e.target.checked; paint(); ensureAudio(); sndToggle(e.target.checked);
+  });
+  toggle('tGrad','gradient'); toggle('tGrain','grain'); toggle('tGrid','grid');
+  toggle('tAnim','anim'); toggle('tLegend','legend'); toggle('tStatus','statuses'); toggle('tMeta','meta');
+  on('glowRange',e=>{ state.glow=+e.target.value; paint(); });
+  on('branchRange',e=>{ state.branch=+e.target.value/10; paint(); });
+  on('labelRange',e=>{ state.labelK=+e.target.value/100; paint(); });
+  on('zoomRange',e=>{
+    const s=stageSize();
+    zoomAt(s.w/2,s.h/2,(fitK*+e.target.value/100)/target.k);
+  });
+  document.getElementById('zoomIn').addEventListener('click',()=>{ const s=stageSize(); zoomAt(s.w/2,s.h/2,1.25); sndToggle(true); });
+  document.getElementById('zoomOut').addEventListener('click',()=>{ const s=stageSize(); zoomAt(s.w/2,s.h/2,.8); sndToggle(false); });
+  document.getElementById('fitBtn').addEventListener('click',()=>{ fitView(); sndToggle(true); });
+  document.getElementById('themeSeg').querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click',()=>{ state.theme=b.dataset.th; paint(); syncControls(); ensureAudio(); sndToggle(true); });
+  });
+  const search=document.getElementById('search');
+  search.addEventListener('input',()=>{ state.search=search.value; paint(); });
+  search.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      const q=state.search.trim().toLowerCase();
+      if(!q) return;
+      const hit=TESTS.find(t=>(t.name.join(' ')+' '+t.meta+' '+t.q).toLowerCase().includes(q))
+        || POLES.find(p=>(p.name+' '+p.meta+' '+p.q).toLowerCase().includes(q));
+      if(hit){
+        openPop(hit.id);
+        const wb=refs[hit.id].worldBox;
+        flyTo({x:wb.x-170,y:wb.y-130,w:wb.w+340,h:wb.h+260}, Math.max(view.k,fitK*1.7));
+      } else toast('Ничего не найдено','warn');
+    }
+    if(e.key==='Escape'){ search.value=''; state.search=''; paint(); search.blur(); }
+  });
+  document.getElementById('searchClear').addEventListener('click',()=>{
+    search.value=''; state.search=''; paint(); search.focus();
+  });
+  document.getElementById('randBtn').addEventListener('click',randomTest);
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    const snd=state.sound;
+    state={...DEFAULTS, sound:snd};
+    closeAllPops(); syncControls(); paint(); fitView();
+    toast('Настройки сброшены','ok'); sndToggle(true);
+  });
+  ['copyBtn','copyBtn2'].forEach(id=>document.getElementById(id).addEventListener('click',doCopy));
+  ['svgBtn','svgBtn2'].forEach(id=>document.getElementById(id).addEventListener('click',doSVG));
+  ['pngBtn','pngBtn2'].forEach(id=>document.getElementById(id).addEventListener('click',doPNG));
+  document.getElementById('soundBtn').addEventListener('click',()=>{
+    ensureAudio();
+    state.sound=!state.sound;
+    if(master) master.gain.value=state.sound?.13:0;
+    document.getElementById('soundBtn').setAttribute('aria-pressed',state.sound);
+    if(state.sound) sndToggle(true);
+    toast(state.sound?'Звук включён':'Звук выключен');
+  });
+  document.getElementById('closeAll').addEventListener('click',closeAllPops);
+}
+function randomTest(){
+  ensureAudio();
+  const t=TESTS[Math.floor(Math.random()*TESTS.length)];
+  openPop(t.id);
+  const wb=refs[t.id].worldBox;
+  flyTo({x:wb.x-180,y:wb.y-140,w:wb.w+360,h:wb.h+280}, Math.max(view.k,fitK*1.8));
+  sndDice();
+}
+
+/* ================================================================
+   КЛАВИАТУРА
+   ================================================================ */
+window.addEventListener('keydown',e=>{
+  const tag=(document.activeElement&&document.activeElement.tagName)||'';
+  const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
+  if(e.key==='Escape'){
+    if(typing) return;
+    if(activePop) closeActive();
+    else if(pinnedPops.length){ removePop(pinnedPops[pinnedPops.length-1]); updateCloseAll(); sndClose(); }
+    return;
+  }
+  if(typing) return;
+  if(e.key==='+'||e.key==='='){ const s=stageSize(); zoomAt(s.w/2,s.h/2,1.25); }
+  else if(e.key==='-'||e.key==='_'){ const s=stageSize(); zoomAt(s.w/2,s.h/2,.8); }
+  else if(e.key==='0'){ fitView(); }
+  else if(e.key==='r'||e.key==='R'||e.key==='к'||e.key==='К'){ randomTest(); }
+  else if(e.key==='m'||e.key==='M'||e.key==='ь'||e.key==='Ь'){ document.getElementById('soundBtn').click(); }
+  else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&activePop){
+    e.preventDefault();
+    const s=seriesOf(activePop.id), i=s.indexOf(activePop.id);
+    const nid=s[(i+(e.key==='ArrowRight'?1:-1)+s.length)%s.length];
+    rerenderPop(activePop,nid);
+  }
+});
+
+/* ================================================================
+   RESIZE / INIT
+   ================================================================ */
+function onResize(){
+  computeFit();
+  if(!userView) fitView(true);
+  syncZoomUI();
+  if(activePop) positionPop(activePop);
+  pinnedPops.forEach(p=>{
+    const sr=stageSize();
+    p.el.style.left=clamp(p.el.offsetLeft,4,Math.max(4,sr.width-p.el.offsetWidth-4))+'px';
+    p.el.style.top=clamp(p.el.offsetTop,4,Math.max(4,sr.height-60))+'px';
+  });
+}
+if(window.ResizeObserver){ new ResizeObserver(onResize).observe(stage); }
+else window.addEventListener('resize',onResize);
+
+build();
+buildChips();
+wireControls();
+syncControls();
+paint();
+fitView(true);
+// вход: отрисовка оси
+if(!reduced){
+  const len=2052;
+  [spineMain,spineGlow].forEach(p=>{
+    p.style.strokeDasharray=len; p.style.strokeDashoffset=len;
+    p.style.transition='stroke-dashoffset 1.15s cubic-bezier(.6,0,.3,1) .25s';
+  });
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    spineMain.style.strokeDashoffset=0; spineGlow.style.strokeDashoffset=0;
+  }));
+  setTimeout(()=>{
+    [spineMain,spineGlow].forEach(p=>{ p.style.strokeDasharray=''; p.style.strokeDashoffset=''; p.style.transition=''; });
+    svg.querySelectorAll('.enter,.enter-f').forEach(g=>{ g.classList.remove('enter','enter-f'); g.style.removeProperty('--d'); });
+  },2900);
+}else{
+  svg.querySelectorAll('.enter,.enter-f').forEach(g=>{ g.classList.remove('enter','enter-f'); });
+}
+requestAnimationFrame(t=>{ lastT=t; requestAnimationFrame(loop); });
+setTimeout(()=>toast('Клик по узлу — карточка · колесо — масштаб · 📌 — закрепить окно для сравнения',null,4200),1100);
+})();
+</script>
+</body>
+</html>
